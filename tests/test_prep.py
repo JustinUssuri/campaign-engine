@@ -1,5 +1,6 @@
 """Context-First 子代理派发、一锤子模板校验与简单互斥锁（v5）测试。"""
 import json
+import os
 
 import pytest
 import yaml
@@ -146,3 +147,91 @@ def test_prep_task_mutex_prevents_duplicate_claim(sandbox, monkeypatch):
     # release 或 done 后状态不再是 claimed/running
     records = json.loads((sandbox / '.session' / 'prep-tasks.json').read_text(encoding='utf-8'))
     assert records[req['request_id']]['status'] == 'done'
+
+
+def test_spawn_background_runs_detached_agy_and_handles_release(sandbox, monkeypatch):
+    import sys
+    import time
+    from campaign_engine import adventure_prep, agenda, agy_worker, epics, provision, scheduled_results
+
+    monkeypatch.setattr(prep, 'role', lambda: '主持')
+    monkeypatch.setattr(prep, 'session_id', lambda: 'agy-main')
+    monkeypatch.setattr(prep, 'host', lambda: 'antigravity')
+    monkeypatch.setenv('ANTIGRAVITY_CONVERSATION_ID', 'agy-main')
+    monkeypatch.setattr(agy_worker, 'ROOT', sandbox)
+    monkeypatch.setattr(epics, 'tasks', lambda _s: [])
+    monkeypatch.setattr(agenda, 'requests', lambda _s: [])
+    monkeypatch.setattr(scheduled_results, 'requests', lambda _s: [])
+    monkeypatch.setattr(adventure_prep, 'side_quest_config', lambda: None)
+    monkeypatch.setattr(adventure_prep, 'task_for', lambda _s: None)
+    monkeypatch.setattr(prep, 'entities', lambda: {
+        'npc-raymond': {'names': ['雷蒙德'], 'sure': ['雷蒙德']},
+        'loc-old-harbor': {'names': ['旧港'], 'sure': ['旧港']},
+    })
+
+    st = _state()
+    req_bg = prep.request(st, 'loc-old-harbor', use='reference', topic='背景补档', urgency='later')
+    req_fg = prep.request(st, 'loc-old-harbor', use='stop', topic='前台急问', urgency='now')
+    bg_id, fg_id = req_bg['request_id'], req_fg['request_id']
+
+    # Antigravity 下 background_rows 提示 task spawn，且跳过 urgent 任务
+    monkeypatch.setattr(provision, 'host', lambda: 'antigravity', raising=False)
+    monkeypatch.setattr('campaign_engine.session.host', lambda: 'antigravity')
+    rows_agy = provision.background_rows(st, planned=prep.plan(st))
+    assert any(k == bg_id and f'task spawn {bg_id} --json' in txt for k, txt in rows_agy)
+    assert all(k != fg_id for k, _ in rows_agy)
+
+    monkeypatch.setattr('campaign_engine.session.host', lambda: 'codex')
+    rows_codex = provision.background_rows(st, planned=prep.plan(st))
+    assert any(k == bg_id and '宿主子代理工具后台开' in txt for k, txt in rows_codex)
+
+    # 1. 失败的假 agy（退出码 1）会自动释放任务锁
+    fail_agy = sandbox / 'fake_agy_fail.py'
+    fail_agy.write_text('#!/usr/bin/env python3\nimport sys\nsys.exit(1)\n', encoding='utf-8')
+    fail_agy.chmod(0o755)
+    monkeypatch.setenv('CAMPAIGN_AGY_BIN', str(fail_agy))
+
+    started = json.loads(prep.spawn_background(st))
+    assert [r['key'] for r in started['results']] == [bg_id]
+    assert started['results'][0]['action'] == 'started'
+
+    # 等待后台进程收尾自动释放
+    for _ in range(50):
+        rec = json.loads((sandbox / '.session' / 'prep-tasks.json').read_text(encoding='utf-8'))[bg_id]
+        if rec['status'] == 'released':
+            break
+        time.sleep(0.05)
+    assert rec['status'] == 'released'
+    assert '退出码 1' in rec['last_error']
+
+    # 2. 成功的假 agy：校验 stripped 环境变量、-p=... 参数并写回 done
+    ok_agy = sandbox / 'fake_agy_ok.py'
+    ok_agy.write_text(
+        f'#!{sys.executable}\n'
+        'import json, os, sys\n'
+        'from pathlib import Path\n'
+        'assert "ANTIGRAVITY_CONVERSATION_ID" not in os.environ\n'
+        'assert os.environ["CAMPAIGN_ROLE"] == "世界"\n'
+        'assert os.environ["CAMPAIGN_SESSION"].startswith("prep-")\n'
+        'assert any(a.startswith("-p=") for a in sys.argv[1:])\n'
+        'p = Path(os.environ["CAMPAIGN_ROOT"]) / ".session" / "prep-tasks.json"\n'
+        'd = json.loads(p.read_text(encoding="utf-8"))\n'
+        f'd[{bg_id!r}]["status"] = "done"\n'
+        'p.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")\n',
+        encoding='utf-8',
+    )
+    ok_agy.chmod(0o755)
+    monkeypatch.setenv('CAMPAIGN_AGY_BIN', str(ok_agy))
+    res_ok = prep.spawn_one(st, bg_id)
+    assert res_ok['action'] == 'started'
+
+    for _ in range(50):
+        rec = json.loads((sandbox / '.session' / 'prep-tasks.json').read_text(encoding='utf-8'))[bg_id]
+        if rec['status'] == 'done':
+            break
+        time.sleep(0.05)
+    assert rec['status'] == 'done'
+
+    # 3. 遗留的 dead agy-pid 不应继续阻塞认领或提示
+    assert prep.active_claim({'status': 'running', 'host_agent_id': 'agy-pid-99999999'}) is False
+    assert prep.active_claim({'status': 'running', 'host_agent_id': f'agy-pid-{os.getpid()}'}) is True

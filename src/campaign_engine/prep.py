@@ -8,12 +8,15 @@
 import copy
 import hashlib
 import json
+import os
 import re
 import secrets
+import subprocess
+import sys
 
 import yaml
 
-from . import contact
+from . import agy_worker, contact
 from .clock import tenday_of
 from .knowledge import entities, places, resolve, variants
 from .session import host, role, session_id, turn_path
@@ -506,6 +509,15 @@ def command(state, action, key=None, agent=None, *, why=None):
     return '已登记'
 
 
+def active_claim(rec):
+    """判断任务领取记录是否仍在有效占用中（本地 dead agy-pid 视为已失效）。"""
+    if not isinstance(rec, dict) or rec.get('status') not in ('claimed', 'running'):
+        return False
+    if rec.get('status') == 'running' and agy_worker.pid_alive(rec.get('host_agent_id')) is False:
+        return False
+    return True
+
+
 def dispatch(state, args):
     data = task_records(mutable=True)
     action = args.action
@@ -527,7 +539,7 @@ def dispatch(state, args):
                 return json.dumps({'action': 'replan'}, ensure_ascii=False)
             bundle = context_bundle(state, task.get('target') or key)
         old = data.get(key) or {}
-        if old.get('status') in ('claimed', 'running'):
+        if active_claim(old):
             return json.dumps({'action': 'await' if old.get('host_agent_id') else 'unknown',
                                'key': key, 'token': old.get('token'), 'session': old.get('session')}, ensure_ascii=False)
         token, child = secrets.token_hex(16), 'prep-' + secrets.token_hex(8)
@@ -540,6 +552,8 @@ def dispatch(state, args):
                   f"任务 {key}。\n\n{bundle}\n\n请完成：{task['text']}\n完成后 task done {key}。")
         return json.dumps({'action': 'start', 'key': key, 'token': token, 'session': child,
                            **_dispatch_fields(task), 'prompt': prompt}, ensure_ascii=False)
+    if action == 'spawn':
+        return json.dumps(spawn_one(state, args.id), ensure_ascii=False)
     key = args.id
     rec = data.get(key)
     if not rec:
@@ -564,6 +578,72 @@ def dispatch(state, args):
             return json.dumps({'action': 'done', 'key': key}, ensure_ascii=False)
         return json.dumps({'action': 'await' if rec.get('host_agent_id') else 'unknown', 'key': key}, ensure_ascii=False)
     raise SystemExit(f'不支持的任务操作 {action}')
+
+
+def spawn_one(state, key, *, agy_bin=None, timeout_seconds=agy_worker.WORKER_TIMEOUT_SECONDS):
+    """领取待办并以独立操作系统后台进程启动 agy -p 执行（不占用主会话队列）。"""
+    if not key:
+        raise SystemExit('task spawn 须写任务 ID 或加 --bg')
+    ns = type('Args', (), {'action': 'prepare', 'id': key, 'npc': None, 'topic': None})()
+    prep_res = json.loads(dispatch(state, ns))
+    if prep_res.get('action') != 'start':
+        return prep_res
+    resolved_bin = agy_bin or agy_worker.find_agy_bin()
+    if not resolved_bin:
+        data = task_records(mutable=True)
+        if key in data and data[key].get('token') == prep_res['token']:
+            data[key]['status'] = 'released'
+            atomic_write(TASKS_PATH, json.dumps(data, ensure_ascii=False))
+        raise SystemExit('找不到 agy 可执行文件；请确认已安装 agy 或设置 CAMPAIGN_AGY_BIN')
+    data = task_records(mutable=True)
+    rec = data[key]
+    child = prep_res['session']
+    sdir = ROOT / '.session' / child
+    sdir.mkdir(parents=True, exist_ok=True)
+    spec_path = sdir / 'worker-spec.json'
+    log_path = sdir / 'agy-worker.log'
+    spec = {
+        'key': key,
+        'token': prep_res['token'],
+        'session': child,
+        'role': rec['role'],
+        'effort': prep_res.get('reasoning_effort') or 'low',
+        'agy_bin': resolved_bin,
+        'prompt': agy_worker.build_worker_prompt(rec, prep_res['prompt']),
+        'root': str(ROOT),
+        'timeout_seconds': timeout_seconds,
+    }
+    atomic_write(spec_path, json.dumps(spec, ensure_ascii=False))
+    env = {**os.environ, 'CAMPAIGN_ROOT': str(ROOT)}
+    with open(log_path, 'a', encoding='utf-8') as log_fh:
+        proc = subprocess.Popen(
+            [sys.executable, '-m', 'campaign_engine.agy_worker', str(spec_path)],
+            cwd=str(ROOT),
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=log_fh,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+    rec['host_agent_id'] = f'agy-pid-{proc.pid}'
+    rec['status'] = 'running'
+    rec['log'] = str(log_path.relative_to(ROOT))
+    atomic_write(TASKS_PATH, json.dumps(data, ensure_ascii=False))
+    return {
+        'action': 'started',
+        'key': key,
+        'session': child,
+        'role': rec['role'],
+        'agent_type': prep_res['agent_type'],
+        'pid': proc.pid,
+        'log': rec['log'],
+    }
+
+
+def spawn_background(state):
+    """批量拉起当前所有未领的非阻塞后台待办。"""
+    ids = [t['key'] for t in plan(state) if not t.get('urgent')]
+    return json.dumps({'results': [spawn_one(state, k) for k in ids]}, ensure_ascii=False)
 
 
 def batch_dispatch(state, action, ids=(), agent=None, why=None, token=None, host_agent=None):

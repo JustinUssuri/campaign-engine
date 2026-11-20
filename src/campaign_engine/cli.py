@@ -625,7 +625,8 @@ def main(argv=None, *, before_run=None):
     vc.add_argument('action', choices=['status', 'sync'])
     vc.add_argument('--rebuild', action='store_true')
     task = sub.add_parser('task')
-    task.add_argument('action', choices=['list', 'claim', 'done', 'release', 'prepare', 'bind', 'verify', 'prepare-many', 'bind-many', 'verify-many'])
+    task.add_argument('action', choices=['list', 'claim', 'done', 'release', 'prepare', 'bind', 'verify', 'spawn',
+                                         'prepare-many', 'bind-many', 'verify-many', 'spawn-many'])
     task.add_argument('id', nargs='?')
     task.add_argument('ids', nargs='*')
     task.add_argument('--agent')
@@ -637,6 +638,7 @@ def main(argv=None, *, before_run=None):
     task.add_argument('--host-agent')
     task.add_argument('--read', action='store_true')
     task.add_argument('--failed-start', action='store_true')
+    task.add_argument('--bg', action='store_true')
     ag = sub.add_parser('agenda')  # 世界层：due、face、here 等游戏会话可用；view、show 和各类 set 条目由 world-planner 使用
     ag.add_argument('action', choices=['due', 'view', 'show', 'npc', 'mark', 'face', 'here', 'encounter', 'spot', 'front', 'secret',
                                        'rumor', 'region', 'site', 'people', 'confess', 'control', 'register', 'move', 'answer', 'quest', 'epic'])
@@ -750,7 +752,7 @@ def run(a):
     elif c == 'task':
         from . import prep
         if a.action.endswith('-many'):
-            if a.action != 'prepare-many' and (a.id or a.ids):
+            if a.action not in ('prepare-many', 'spawn-many') and (a.id or a.ids):
                 raise SystemExit('批量bind/verify任务及令牌只从标准输入JSON列表读取')
             out = prep.batch_dispatch(state, a.action, ids=([a.id] if a.id else []) + a.ids,
                                       agent=a.agent, why=a.why, token=a.token, host_agent=a.host_agent)
@@ -758,8 +760,13 @@ def run(a):
             return out
         if a.ids:
             raise SystemExit('单任务命令不接受额外任务ID')
-        out = (prep.dispatch(state, a) if a.action in ('prepare', 'bind', 'verify') or a.token or (a.action == 'list' and a.json)
-               else prep.command(state, a.action, a.id, a.agent, why=a.why))
+        if a.action == 'spawn' and a.bg:
+            if a.id:
+                raise SystemExit('task spawn --bg 不接单个任务 ID')
+            out = prep.spawn_background(state)
+        else:
+            out = (prep.dispatch(state, a) if a.action in ('prepare', 'bind', 'verify', 'spawn') or a.token or (a.action == 'list' and a.json)
+                   else prep.command(state, a.action, a.id, a.agent, why=a.why))
     elif c == 'bills':
         from . import billing
         result = billing.report(state, a.month, a.account)

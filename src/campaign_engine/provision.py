@@ -66,19 +66,19 @@ def topic_terms(text, ents):
 
 
 def background_rows(state, at_commit=False, planned=None):
-    from . import agenda as WQ
+    from . import agenda as WQ, prep
+    from .session import host
     how = '开了再发正文，不等它' if at_commit else '这回合照常写，不用等'
     pending = WQ.background(state) if planned is None else WQ.background(state, planned)
-    records = {}
-    if any(key.startswith(('adventure-', 'epic-')) for key, _ in pending):
-        from . import prep
-        records = prep.task_records()
+    records = prep.task_records() if pending else {}
+    is_agy = host() == 'antigravity'
     rows = []
     for key, text in pending:
-        receipt = records.get(key) or {}
-        if receipt.get('status') in ('claimed', 'running') and key.startswith(('adventure-', 'epic-')):
+        if prep.active_claim(records.get(key)):
             continue
-        rows.append((key, '【世界·后台先备】' + text + '——用宿主子代理工具后台开（docs/hosts.md），' + how))
+        via = (f'运行 tools/.venv/bin/campaign task spawn {key} --json 后台起独立 agy（.agents/rules/antigravity-host.md）'
+               if is_agy else '用宿主子代理工具后台开（docs/hosts.md）')
+        rows.append((key, f'【世界·后台先备】{text}——{via}，{how}'))
     return rows
 
 
