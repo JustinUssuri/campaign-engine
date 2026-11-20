@@ -89,6 +89,50 @@ def _existing_receipt(state, sid, step):
         f'{sid}:{step.get("id")}:{step.get("at")}'.encode()).hexdigest()[:24])
 
 
+def _npc_status_errors(state, npc_status, prefix):
+    from .schema import npc_status_fields
+    allowed = set(npc_status_fields(state))
+    errs = []
+    if not isinstance(npc_status, dict):
+        return [f'{prefix}.npc_status 须为映射']
+    for npc, vals in npc_status.items():
+        if not isinstance(vals, dict):
+            errs.append(f'{prefix}.npc_status.{npc} 须为映射')
+            continue
+        bad = [k for k in vals if k not in allowed]
+        if bad:
+            errs.append(f'{prefix}.npc_status.{npc} 的键 {"/".join(bad)} 不对（只能是 {"/".join(sorted(allowed))}）')
+    return errs
+
+
+def world_npc_status_errors(state):
+    errs = []
+    for rel in ('gm/world/schedule-results.yaml', 'gm/world/epics.yaml'):
+        path = ROOT / rel
+        raw = read_text(path)
+        if not raw:
+            continue
+        try:
+            data = yaml.safe_load(raw)
+        except Exception:
+            continue
+        if rel.endswith('schedule-results.yaml') and isinstance(data, dict):
+            for sid, rec in data.items():
+                for i, step in enumerate((rec or {}).get('steps') or [], 1):
+                    if isinstance(step, dict) and 'npc_status' in step:
+                        errs.extend(_npc_status_errors(state, step['npc_status'], f'{rel}:{sid}.steps[{i}]'))
+        elif rel.endswith('epics.yaml') and isinstance(data, dict):
+            for eid, rec in data.items():
+                if not isinstance(rec, dict):
+                    continue
+                for key in ('steps', 'rows'):
+                    for i, row in enumerate(rec.get(key) or [], 1):
+                        step = (row or {}).get('step') if isinstance(row, dict) else None
+                        if isinstance(step, dict) and 'npc_status' in step:
+                            errs.extend(_npc_status_errors(state, step['npc_status'], f'{rel}:{eid}.{key}[{i}]'))
+    return errs
+
+
 def validate_steps(state, steps, ents=None):
     if not isinstance(steps, list):
         raise SystemExit('steps 须为列表')
@@ -113,6 +157,10 @@ def validate_steps(state, steps, ents=None):
             raise SystemExit(f'outcome 须为 {" / ".join(sorted(OUTCOMES))}')
         if not any(step.get(k) for k in ('report', 'npc_locations', 'npc_status', 'ops')):
             raise SystemExit('结果步骤须有 report、npc_locations、npc_status 或 ops')
+        if 'npc_status' in step:
+            errs = _npc_status_errors(state, step['npc_status'], f'第 {i} 步')
+            if errs:
+                raise SystemExit('；'.join(errs))
         if step.get('ops'):
             from . import turn as T
             for line in step['ops']:

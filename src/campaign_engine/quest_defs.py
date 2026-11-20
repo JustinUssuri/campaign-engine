@@ -9,7 +9,6 @@ from .clock import parse_when
 from .store import ROOT, cached, locked, read_text
 
 PATH = agenda.W / 'quests.yaml'
-DRAFTS = ROOT / 'gm' / 'prep' / 'quest-drafts.yaml'
 QUEST_ID = re.compile(r'Q-[0-9]+')
 
 
@@ -37,6 +36,15 @@ def closed_id(row):
     return match.group() if match else None
 
 
+def quest_sites(quest, rumors):
+    entries = quest['entries'].values()
+    sites = set(quest.get('sites') or [])
+    sites.update(entry['ref'] for entry in entries if entry['kind'] == 'site')
+    sites.update(site for entry in entries if entry['kind'] == 'rumor'
+                 and (site := (rumors.get(entry['ref']) or {}).get('短冒险')))
+    return sites
+
+
 def validate_side_quest(quest, people, places, rumors):
     source = quest.get('source')
     if not source and not quest.get('epic'):
@@ -58,11 +66,7 @@ def validate_side_quest(quest, people, places, rumors):
     if all(entry['kind'] == 'board' for entry in entries) and not commission and not quest.get('sites'):
         raise SystemExit('单靠公告交付的悬赏须备委托人、目标、交付条件和赏格')
 
-    sites = set(quest.get('sites') or [])
-    sites.update(entry['ref'] for entry in entries if entry['kind'] == 'site')
-    sites.update(site for entry in entries if entry['kind'] == 'rumor'
-                 and (site := (rumors.get(entry['ref']) or {}).get('短冒险')))
-    for site in sorted(sites):
+    for site in sorted(quest_sites(quest, rumors)):
         if site not in people and site not in places:
             raise SystemExit(f'任务现场 {site} 尚未登记')
         card = agenda.load(agenda.SITES / f'{site}.yaml')
@@ -70,12 +74,12 @@ def validate_side_quest(quest, people, places, rumors):
             raise SystemExit(f'任务现场 {site} 尚未写好地点钥匙')
 
 
-def validate_modern(quest, scale=None):
+def validate_modern(quest, *, require_adaptation=False):
     if not quest.get('difficulty_basis') or any('xp_cr' not in row for row in quest['outcomes'].values()):
         raise SystemExit('新制任务须说明实际难度依据，每个结局写 xp_cr')
     prep = quest.get('adaptation')
     if not prep:
-        if scale in ('full', 'high') or quest.get('epic'):
+        if require_adaptation or quest.get('epic'):
             raise SystemExit('完整冒险须登记来源章节、当地改法、两种做法及各自后果、可取得的结果')
         return
     if len({row['action'].strip() for row in prep['approaches']}) < 2:
@@ -86,16 +90,33 @@ def validate_modern(quest, scale=None):
             raise SystemExit('改编来源须指向可查正文的本地文件或 HTTPS 页面')
 
 
+def validate_side_rules(quest, rumors=None):
+    from . import treasure
+    if any((val := treasure.cr_value(row.get('xp_cr'))) is None or val < 1 for row in quest['outcomes'].values()):
+        raise SystemExit('正式支线须有实质挑战（CR >= 1），每个结局须写 xp_cr >= 1；日常杂活归入 opportunities')
+    validate_modern(quest, require_adaptation=True)
+    if quest.get('play_type') == '探索' and (quest.get('reward') or {}).get('kind') != 'hoard':
+        rumors = agenda.load(agenda.RUMORS) if rumors is None else rumors
+        has_hoard = any(
+            isinstance(card := agenda.load(agenda.SITES / f'{site}.yaml'), dict)
+            and isinstance(hoard := card.get('宝堆'), dict)
+            and bool(hoard.get('骰'))
+            and treasure.complete(hoard)
+            for site in quest_sites(quest, rumors)
+        )
+        if not has_hoard:
+            raise SystemExit('探索支线须在现场备齐已挑完的宝堆（agenda site hoard），或登记 kind: hoard 的实物奖赏')
+
+
 def validate_draw(quest, draw):
     source = draw['source']
     field, key = ('home', 'target') if source == 'location' else ('contact', 'speaker')
     if quest['kind'] != 'side' or quest.get('source') != source or quest.get(field) != draw[key]:
         raise SystemExit('草稿须沿用本次支线抽签的来源和归属')
-    if (quest.get('play_type'), quest.get('scale'), (quest.get('reward') or {}).get('kind')) != (
-            draw['type'], draw['scale'], draw.get('reward')):
+    if (quest.get('play_type'), quest.get('cr_band')) != (draw['type'], draw['cr_band']):
         from .adventure_prep import recipe_text
         raise SystemExit(f'任务须沿用固定抽签结果：{recipe_text(draw)}')
-    validate_modern(quest, draw['scale'])
+    validate_side_rules(quest)
 
 
 def entry_leads_to(quest, entry, site, rumors):
@@ -196,36 +217,6 @@ def select_side_draw(state, qid, as_of):
             raise SystemExit('这是旧制抽签，继续按原回执交付')
         mutate(outputs)
     return '已登记。' + recipe_text(draw)
-
-
-def draft_definition(state, qid, text, as_of):
-    from .adventure_prep import prepare_new
-    from .transaction import mutate
-    agenda.allowed()
-    quest = read_definition(qid, text)
-    with locked():
-        prospect(state, qid, as_of)
-        if quest.get('epic'):
-            from . import epics
-            validate_modern(quest)
-            epics.validate_draft(state, quest)
-            outputs = {}
-        else:
-            draw, outputs = prepare_new(qid, require_choice=True)
-            if not outputs:
-                raise SystemExit('这是旧制抽签，继续按原回执交付')
-            validate_draw(quest, draw)
-        saved = agenda.load(DRAFTS)
-        old = saved.get(qid)
-        if old and any(old.get(key) != quest.get(key) for key in ('source', 'epic', 'home', 'contact', 'reward')):
-            raise SystemExit('已选定的归属及实物来源沿用同一草稿')
-        outputs[agenda.rel(DRAFTS)] = agenda.dump({**saved, qid: quest})
-        mutate(outputs)
-    return '已登记'
-
-
-def drafted(quest):
-    return agenda.load(DRAFTS).get(quest['id']) == quest
 
 
 def validate_references(state, quest, previous=None):
@@ -352,8 +343,8 @@ def set_definition(state, qid, text, as_of=None, *, replace=False):
                 raise SystemExit('该任务已经结项')
             if quest['kind'] != previous['kind']:
                 raise SystemExit('任务已定类，修订时保留原 kind')
-            if any(quest.get(field) != previous.get(field) for field in ('epic', 'play_type', 'scale', 'reward')):
-                raise SystemExit('修订时沿用原篇章、类型、体量和实物')
+            if any(quest.get(field) != previous.get(field) for field in ('epic', 'play_type', 'cr_band', 'reward')):
+                raise SystemExit('修订时沿用原篇章、类型、威胁档位和实物')
             if (live or named) and quest['title'] != previous['title']:
                 raise SystemExit('修订时保留已公开的任务称呼')
             if (live or named or previous.get('source')) and any(quest.get(k) != previous.get(k)
@@ -363,14 +354,12 @@ def set_definition(state, qid, text, as_of=None, *, replace=False):
                 raise SystemExit('修订时保留已经公开的入口和目标编号')
         validate_references(state, quest, previous)
         outputs = delivery_outputs(state, quest, previous)
+        if quest.get('kind') == 'side' and quest.get('cr_band'):
+            validate_side_rules(quest)
         if quest.get('epic') or (previous or {}).get('epic'):
             from . import epics
             validate_modern(quest)
             outputs.update(epics.delivery_outputs(state, quest, previous))
-        saved = agenda.load(DRAFTS)
-        if saved.get(qid):
-            del saved[qid]
-            outputs[agenda.rel(DRAFTS)] = agenda.dump(saved)
         outputs[PATH.relative_to(ROOT).as_posix()] = agenda.dump({**current, qid: quest})
         mutate(outputs)
     return '已登记'

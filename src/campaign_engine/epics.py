@@ -385,11 +385,13 @@ def _prepare_actions(state, epic, old, last, progress):
     completed = {key for key in previous if _action_receipt(state, eid, key)}
     pending = [key for key, action in actions.items() if key not in completed and 'step' in action]
     fresh = actions.keys() - previous.keys()
-    if len(pending) > 1 or len(fresh) > 1:
-        raise SystemExit('史诗主线同时只能登记一项尚未落地的对手行动')
+    if len(pending) > 5:
+        raise SystemExit('史诗主线同时最多登记 5 项尚未落地的对手行动')
     if fresh and progress.get('achieved'):
         raise SystemExit('史诗目标已经实现，无需安排新的对手动作')
     due_follow = {key for key, _receipt in _opponent_task_keys(eid, old, state)}
+    if due_follow and fresh and not any((actions.get(k) or {}).get('after') in due_follow for k in fresh):
+        raise SystemExit('上一项待接续的对手行动尚未处置：须用 after 指向尚未处置的已执行回执')
     for key, action in actions.items():
         if key in previous:
             if action != previous[key]:
@@ -398,7 +400,7 @@ def _prepare_actions(state, epic, old, last, progress):
         if action.get('as_of', last) != last or _action_receipt(state, eid, key):
             raise SystemExit('对手行动须使用新的稳定 ID 及最新来源事件')
         predecessor = action.get('after')
-        if (due_follow or predecessor) and predecessor not in due_follow:
+        if predecessor and predecessor not in due_follow:
             raise SystemExit('下一对手行动须用 after 指向尚未处置的已执行回执')
         if 'stop' in action:
             if not _ready(state, action['stop']['when'], progress, lambda: facts.ledger(state)):

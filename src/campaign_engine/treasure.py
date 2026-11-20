@@ -396,7 +396,7 @@ def hoard_slots(hoard):
     return slots
 
 
-def set_hoard(state, loc, owner, reroll=None, *, reward=None):
+def set_hoard(state, loc, owner, reroll=None, *, reward=None, topic=None):
     """agenda site hoard loc-x --owner "显示名=SRD卡名"：掷这个地点的宝堆，写进地点钥匙（钱、物品留空等挑）。"""
     from . import agenda as A
     A.allowed()
@@ -408,15 +408,15 @@ def set_hoard(state, loc, owner, reroll=None, *, reward=None):
     if not path.exists():
         raise SystemExit(f'{loc} 还没有地点钥匙：先 agenda site set {loc} <<yaml')
     cur = A.load(path)
+    found_fact = None
     if reward:
         from .facts import ID_RE
-        from .quest_defs import DRAFTS
-        draft = A.load(DRAFTS).get(reward) or {}
-        spec = draft.get('reward') or {}
-        if spec.get('kind') != 'hoard' or spec.get('site') != loc:
-            raise SystemExit('先以 agenda quest draft 登记这个地点的宝堆草稿')
-        if not ID_RE.fullmatch(spec.get('found_fact') or ''):
-            raise SystemExit('宝堆草稿须在 reward.found_fact 写实际发现藏处的事实 ID')
+        from .quest_defs import QUEST_ID
+        if not QUEST_ID.fullmatch(reward):
+            raise SystemExit('任务编号写成 Q-加数字')
+        found_fact = topic or f"quest-{loc.removeprefix('loc-')}-found"
+        if not ID_RE.fullmatch(found_fact):
+            raise SystemExit('宝堆须在 --topic 写实际发现藏处的事实 ID')
         if reroll:
             raise SystemExit('任务所设宝堆沿用第一次掷骰')
     rnd = 0
@@ -439,7 +439,7 @@ def set_hoard(state, loc, owner, reroll=None, *, reward=None):
     cur['宝堆'] = {'主人': names, '卡': card, '骰': roll, '钱': [], '物品': [], '藏在': ''}
     if reward:
         cur['宝堆']['任务'] = reward
-        cur['宝堆']['发现凭据'] = spec['found_fact']
+        cur['宝堆']['发现凭据'] = found_fact
         if not roll['物品']:
             cur['宝堆']['保底槽'] = extra_reward_slot(A.world(), loc, card)
     if rnd:

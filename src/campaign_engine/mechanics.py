@@ -167,6 +167,11 @@ def advance(state, op, ctx):
             hist.append({'from': start, 'to': breakpoint, 'as': activity, 'renewed': False, 'form': prior_form})
         start = max(start, breakpoint)
     hist.append({'from': start, 'to': t1, 'as': activity, 'renewed': bool(renews), 'form': form})
+    lapse_at = next((c for key, c in events if key == 'lapse' and t0 < c < t1), None)
+    if prior_form != form and lapse_at is not None:
+        state['_turn']['last_advance_slices'] = [(t0, lapse_at, prior_form), (lapse_at, t1, form)]
+    else:
+        state['_turn']['last_advance_slices'] = [(t0, t1, form)] if t1 > t0 else []
     if activity in ('睡', '出神') and not renews:
         pc(state)['rest_carry'] = {'from': start, 'to': t1, 'as': activity, 'form': form}
     return out
@@ -303,6 +308,17 @@ def _complete_long_rest(state, window, ctx):
             r[key] = True
     state.setdefault('_turn', {})['long_rested'] = True
     p.pop('rest_carry', None)
+    if p.get('exhaustion', 0) > 0:
+        nu = p.get('nutrition') or {}
+        locked = nu.get('starvation_exhaustion', 0)
+        if p['exhaustion'] > locked:
+            before_ex = p['exhaustion']
+            p['exhaustion'] = before_ex - 1
+            if not p['exhaustion']:
+                p.pop('exhaustion', None)
+            out.append(f'力竭 {before_ex}→{before_ex - 1}')
+        elif locked > 0:
+            out.append(f'饥饿力竭 {locked} 级未消除（须吃足一日全额食物后再长休）')
     p['last_long_rest'] = {'event_id': ctx.event_id, 'started_at_elapsed': start, 'completed_at_elapsed': end,
                            'next_long_rest_earliest_elapsed': end + 960}
     lines = ['长休完成（' + ('；'.join(out) or '资源原已全满') + '）']

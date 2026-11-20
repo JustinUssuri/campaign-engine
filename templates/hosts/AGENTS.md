@@ -3,7 +3,7 @@
 `AGENTS.md` 为统一主持协议，`CLAUDE.md` 引用本卡。细则见 [回合细则](docs/turn.md)、[现场叙述](docs/narration.md)、[宿主与派发](docs/hosts.md)。设定见 `campaign.md`、`rules.md`、`characters/player.md`、`world/`（`campaign look` 查）。当前状态只在 `state.yaml`（经 `campaign` 读写）。
 
 ## 开局（新会话、恢复、压缩后）
-确认收到本会话的 `存档 PASS` 与开场；没收到就跑 `campaign session-start`。有未提交草稿先 `campaign turn show`，续做或 `campaign turn abort`。续接细节用 `campaign show --last 2`，当前资源用 `campaign pc` 查。
+确认收到本会话的 `存档 PASS` 与开场；没收到就跑 `campaign session-start`。有未提交草稿先 `campaign turn show`，续做或 `campaign turn abort`。续接细节用 `campaign show --last 2 --narration`，当前资源用 `campaign pc` 查。
 
 ## 每回合
 1. **收供给与查缺**：确认收到本句无状态供给（无钩子时先 `campaign turn open --player "玩家原话"` 或直接 `campaign turn do ...`）。缺信息按需查 `campaign turn more --npc "名字: 话题"`、`look`、`items`、`find`、`price`、`rule`、`equipment`、`effects`、`routes`、`bills`；完整知情用 `campaign recall 人物 --full`。

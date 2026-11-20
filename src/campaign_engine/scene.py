@@ -29,9 +29,15 @@ def summary(state, ents=None):
     if date:
         time += f'（{date}）'
     form = f" {pc.get('current_form')}" if pc.get('current_form') else ''
+    status_bits = [f"HP {pc.get('hp_current')}/{pc.get('hp_max')}"]
+    if ex := pc.get('exhaustion'):
+        status_bits.append(f'力竭 {ex} 级')
+    nu = pc.get('nutrition')
+    if isinstance(nu, dict) and nu.get('hunger_days'):
+        status_bits.append(f'连续未进食 {nu["hunger_days"]}/5 天')
     return (f"【场面】{time} {place}｜在场登记：{'、'.join(present) or '无其他已登记人物'}"
             + (f'｜带着：{led}' if led else '')
-            + f"｜{pov_name(state, ents)}{form}，HP {pc.get('hp_current')}/{pc.get('hp_max')}")
+            + f"｜{pov_name(state, ents)}{form}，{'，'.join(status_bits)}")
 
 
 def check_whereabouts(text, ents):

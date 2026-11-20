@@ -4,9 +4,9 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from campaign_engine import cli
-from campaign_engine.telemetry import codex_turn_metrics, claude_turn_metrics, codex_runs
-from campaign_engine.transcripts import (codex_metric_files, codex_metric_records, committed_events,
-                                duration_seconds)
+from campaign_engine.telemetry import codex_turn_metrics, claude_turn_metrics, antigravity_turn_metrics, codex_runs
+from campaign_engine.transcripts import (codex_metric_files, codex_metric_records, antigravity_metric_files,
+                                         antigravity_metric_records, committed_events, duration_seconds)
 
 
 BASE = datetime(2026, 11, 2, tzinfo=timezone.utc)
@@ -166,7 +166,7 @@ def test_claude_calls_without_usage_and_background_are_counted_correctly(tmp_pat
 def test_stats_matches_success_event_ids_and_preserves_compatibility(tmp_path):
     path = write_log(tmp_path, [event(0, 'task_started', turn_id='t'), user(), call(1, 'exec', 'c'),
         result(2, 'c', 'OK E0002 clock｜git committed')])
-    with patch.object(cli, 'session_files', return_value=[]), patch('campaign_engine.transcripts.codex_metric_files', return_value=[path]):
+    with patch.object(cli, 'session_files', return_value=[]), patch('campaign_engine.transcripts.codex_metric_files', return_value=[path]), patch('campaign_engine.transcripts.antigravity_metric_files', return_value=[]):
         [old] = cli.usage_turns()
         rows = cli.usage_turns(detailed=True)
     assert len(old) == 4 and old[1] == 1 and old[3] == ['E0002']
@@ -215,7 +215,8 @@ def test_numeric_task_timestamps_mix_with_iso_metadata(tmp_path):
     assert row['duration_s'] == 6
     assert row['explicit_wait_s'] == 2
     with patch.object(cli, 'session_files', return_value=[]), patch(
-            'campaign_engine.transcripts.codex_metric_files', return_value=[path]):
+            'campaign_engine.transcripts.codex_metric_files', return_value=[path]), patch(
+            'campaign_engine.transcripts.antigravity_metric_files', return_value=[]):
         assert cli.usage_turns(detailed=True) == [row]
     window = cli.window_stats([{'id': 'E0001', 'ruling': ''}], [row])
     assert window['成功事件日志覆盖'] == '1/1'
@@ -246,3 +247,41 @@ def test_check_rate_summary_counts_checks_and_opportunities():
     assert out == {
         '窗口事件数': 4, '含检定事件': 2, '检定占比': '2/4 (50.0%)', '未掷检定但含探索或交涉词': 1,
     }
+
+
+def test_antigravity_turn_metrics_excludes_subagents_and_hydrates_truncated_commits(tmp_path):
+    proj = tmp_path / 'proj'
+    proj.mkdir()
+    brain = tmp_path / 'brain'
+    sub = brain / 'sub-1' / '.system_generated' / 'logs'
+    sub.mkdir(parents=True)
+    (sub / 'transcript.jsonl').write_text(
+        json.dumps({'step_index': 0, 'source': 'SYSTEM', 'type': 'USER_INPUT', 'content': str(proj)}) + '\n',
+        encoding='utf-8',
+    )
+    main_dir = brain / 'main-1' / '.system_generated' / 'logs'
+    main_dir.mkdir(parents=True)
+    (main_dir / 'transcript.jsonl').write_text('\n'.join([
+        json.dumps({'step_index': 0, 'source': 'USER_EXPLICIT', 'type': 'USER_INPUT',
+                    'created_at': stamp(0), 'content': '<USER_REQUEST>往前走</USER_REQUEST>'}),
+        json.dumps({'step_index': 1, 'source': 'MODEL', 'type': 'PLANNER_RESPONSE', 'status': 'DONE',
+                    'created_at': stamp(1), 'tool_calls': [{'name': 'run_command', 'args': {'CommandLine': str(proj)}}]}),
+        json.dumps({'step_index': 2, 'source': 'MODEL', 'type': 'GENERIC', 'status': 'DONE',
+                    'created_at': stamp(3), 'content': 'truncated...', 'truncated_fields': ['content']}),
+        json.dumps({'step_index': 3, 'source': 'MODEL', 'type': 'PLANNER_RESPONSE', 'status': 'DONE',
+                    'created_at': stamp(5), 'content': '你往前走了一段路。'}),
+    ]) + '\n', encoding='utf-8')
+    (main_dir / 'transcript_full.jsonl').write_text(
+        json.dumps({'step_index': 2, 'content': 'OK E4321 时刻｜git committed\r\n'}) + '\n',
+        encoding='utf-8',
+    )
+    files = list(antigravity_metric_files(proj, brain=brain))
+    assert files == [main_dir / 'transcript.jsonl']
+    [row] = antigravity_turn_metrics(files[0])
+    assert row['host'] == 'Antigravity'
+    assert row['outer_calls'] == 1
+    assert row['events'] == ['E4321']
+    assert row['status'] == 'completed'
+    assert row['duration_s'] == 5
+    blob = json.dumps(list(antigravity_metric_records(files[0])), ensure_ascii=False)
+    assert '往前走' not in blob and '你往前走了一段路' not in blob

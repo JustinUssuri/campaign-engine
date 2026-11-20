@@ -11,7 +11,7 @@ import hashlib
 import math
 import re
 
-from .config import is_pov, pov_id, pov_name, raw as cfg_raw
+from .config import is_pov, pov_card_name, pov_id, pov_name, raw as cfg_raw
 from .knowledge import entities, resolve
 from . import ledger
 
@@ -24,6 +24,14 @@ KINDS = {'animal': '牲口', 'vehicle': '车', 'container': '容器', 'clothing'
 LEGACY_WORN = ('穿着', '戴着', '常戴')  # 旧存档 spot 里表示穿戴的
 ATTUNE_MAX = 3  # SRD 06-equipment.md:1367
 GRASS_NEED = {'足': 0, '少': 0.5, '无': 1}  # 各牲口日需草料的补喂比例，照那一带的草（2026-10-26 玩家定）
+SIZE_FOOD_LB_PER_DAY = {
+    '微型': 0.25, 'Tiny': 0.25, 'tiny': 0.25,
+    '小型': 1.0, 'Small': 1.0, 'small': 1.0,
+    '中型': 2.0, 'Medium': 2.0, 'medium': 2.0,
+    '大型': 4.0, 'Large': 4.0, 'large': 4.0,
+    '巨型': 16.0, 'Huge': 16.0, 'huge': 16.0,
+    '超巨型': 64.0, 'Gargantuan': 64.0, 'gargantuan': 64.0,
+}
 
 
 def items(state):
@@ -793,7 +801,11 @@ def buy(state, op, ctx):
     from . import prices as PR
     q = PR.quote(op['item'], state['scene'].get('location_id'), qty0 or 1, PR.table_for(ctx), op.get('from')) or {}
     if q.get('cat') in NO_ITEM_CATS and not op.get('in') and not op.get('kind'):
-        return out + [f'{op["item"]}：{q["cat"]}，不记物品']
+        lines = out + [f'{op["item"]}：{q["cat"]}，不记物品']
+        if q.get('cat') == '饭' and nutrition_enabled(state):
+            lb = float(q.get('lb') or 0) * (qty0 or 1) if q.get('lb') else form_food_lb(state) * (qty0 or 1)
+            lines += _credit_eaten(state, lb, source=op['item'])
+        return lines
     owner = person(op.get('owner') or op.get('payer') or pname, state=state)
     where = place_of(state, op.get('in') or '身上')
     qty = int(qty0) if qty0 and qty0 == int(qty0) else qty0
@@ -1037,17 +1049,126 @@ def attune(state, op, ctx):
     return [f'{label(it)} 同调（{len(mine) + 1}/{ATTUNE_MAX}）']
 
 
+def nutrition_enabled(state):
+    pc = (state.get('characters') or {}).get(pov_id(state)) or {}
+    return isinstance(pc.get('nutrition'), dict)
+
+
+def size_food_lb(size):
+    return SIZE_FOOD_LB_PER_DAY.get(size, 2.0)
+
+
+def _pc_form_entry(state, form_name=None):
+    from . import combat as C, dragon_growth
+    pc = (state.get('characters') or {}).get(pov_id(state)) or {}
+    character = C.cards().get(pov_card_name(state)) or {}
+    cur = form_name or pc.get('current_form')
+    growth = pc.get('dragon_growth')
+    forms = character.get('形态') or {}
+    for key, c in forms.items():
+        if cur == key or cur in (c.get('别名') or []):
+            if growth is not None:
+                c = dragon_growth.project_form(c, key, character, growth['stage'])
+            return dict(c, 形态=key)
+    return C.form_card(state) or {}
+
+
+def form_food_lb(state, form_name=None):
+    card = _pc_form_entry(state, form_name)
+    return size_food_lb(card.get('体型'))
+
+
+def _form_con_mod(state, form_name=None):
+    card = _pc_form_entry(state, form_name)
+    if '体质' in card:
+        return (int(card['体质']) - 10) // 2
+    sv = (card.get('豁免') or {}).get('体')
+    if sv is not None:
+        return int(sv)
+    from . import dragon_growth
+    return dragon_growth.constitution(state)
+
+
+def _item_unit_lb(state, iid, ctx=None):
+    it = items(state)[iid]
+    t = tdef(it, catalog(ctx))
+    lb = t.get('lb') if t.get('lb') is not None else it.get('weight')
+    return float(lb) if lb is not None else None
+
+
+def _credit_eaten(state, lb, *, day=None, source=None, ctx=None):
+    """Add eaten pounds to nutrition tracking; reconcile settled day if needed in the same turn."""
+    if not nutrition_enabled(state):
+        return []
+    pc = state['characters'][pov_id(state)]
+    nu = pc['nutrition']
+    target_day = int(day or nu['day'])
+    lb = round(float(lb), 4)
+    out = []
+    if target_day == nu['day']:
+        nu['eaten_lb'] = round(nu['eaten_lb'] + lb, 4)
+        if source:
+            nu['fed_by'] = source
+        if nu.get('starvation_exhaustion', 0) > 0 and nu['eaten_lb'] >= max(nu['need_lb'], form_food_lb(state)):
+            nu['starvation_exhaustion'] = 0
+            out.append('已吃足全额食物，饥饿力竭锁定解除（长休可恢复）')
+        out.append(f'今日摄入 +{lb:g} 磅（累计 {nu["eaten_lb"]:g} 磅）')
+        return out
+    settled = (state.get('_turn') or {}).get('settled_nutrition') or {}
+    if target_day in settled:
+        rec = settled[target_day]
+        rec['eaten_lb'] = round(rec['eaten_lb'] + lb, 4)
+        nu['hunger_days'] = rec['before_hunger_days']
+        nu['starvation_exhaustion'] = rec['before_starvation_exhaustion']
+        if rec['before_exhaustion'] > 0:
+            pc['exhaustion'] = rec['before_exhaustion']
+        else:
+            pc.pop('exhaustion', None)
+        if rec['eaten_lb'] >= rec['need_lb']:
+            nu['hunger_days'] = 0
+            nu['starvation_exhaustion'] = 0
+            out.append(f'第 {target_day} 天已补足用饭（{rec["eaten_lb"]:g}/{rec["need_lb"]:g} 磅），取消未进食记录')
+        elif rec['eaten_lb'] >= rec['need_lb'] / 2.0:
+            out.append(f'第 {target_day} 天补记摄入 {lb:g} 磅（{rec["eaten_lb"]:g}/{rec["need_lb"]:g} 磅，已达半额）')
+        else:
+            out.append(f'第 {target_day} 天补记摄入 {lb:g} 磅（{rec["eaten_lb"]:g}/{rec["need_lb"]:g} 磅，仍不足半额）')
+        if ctx is not None:
+            ctx.notes = [n for n in ctx.notes if f'第 {target_day} 天' not in n and f'fed --day {target_day}' not in n]
+        return out
+    return []
+
+
 def fed(state, op, ctx):
-    """fed [--day 333] --by 谁 | --with 物品 [--qty N]：在野外这一天别人管了饭、或吃了别的东西（巢里的腌肉、猎物），那天不扣干粮。"""
+    """fed [--day 333] --by 谁 | --with 物品 [--qty N] [--lb 磅]：记一顿饭或吃的食物磅数。"""
     from .clock import split_clock
-    if not op.get('by') and not op.get('with'):
-        raise SystemExit('fed --by 谁（管饭的）| --with 物品 [--qty N]（吃了别的）')
+    if not op.get('by') and not op.get('with') and op.get('lb') is None:
+        raise SystemExit('fed --by 谁（管饭的）| --with 物品 [--qty N] | --lb 磅数')
     day = int(op.get('day') or split_clock(state)[0])
     out = []
+    added_lb = float(op['lb']) if op.get('lb') is not None else None
     if op.get('with'):
-        out += use(state, {'item': op['with'], 'n': op.get('qty') or 1}, ctx)
+        iid = find_item(state, op['with'])
+        qty = float(op.get('qty') or 1)
+        if added_lb is None:
+            unit_lb = _item_unit_lb(state, iid, ctx)
+            added_lb = (unit_lb * qty) if unit_lb is not None else form_food_lb(state)
+        out += use(state, {'item': iid, 'n': qty}, ctx)
+    elif added_lb is None:
+        if nutrition_enabled(state):
+            pc = state['characters'][pov_id(state)]
+            nu = pc['nutrition']
+            settled = (state.get('_turn') or {}).get('settled_nutrition') or {}
+            if day in settled:
+                added_lb = max(0.0, settled[day]['need_lb'] - settled[day]['eaten_lb']) or form_food_lb(state)
+            elif day == nu['day']:
+                added_lb = max(form_food_lb(state), round(nu['need_lb'] - nu['eaten_lb'], 4))
+            else:
+                added_lb = form_food_lb(state)
     state.setdefault('_turn', {}).setdefault('fed', set()).add(day)
-    return out + [f'第 {day} 天的饭：' + (f'{op["by"]}管的' if op.get('by') else f'吃了{op["with"]}') + '（不扣干粮）']
+    if nutrition_enabled(state) and added_lb is not None:
+        out += _credit_eaten(state, added_lb, day=day, source=op.get('by') or op.get('with'), ctx=ctx)
+    desc = f'{op["by"]}管饭' if op.get('by') else (f'吃了{op["with"]}' if op.get('with') else f'进食 {added_lb:g} 磅')
+    return out + [f'第 {day} 天的饭：{desc}']
 
 
 # ---------- 吃 ----------
@@ -1071,7 +1192,9 @@ def place_now(state, iid):
 
 
 def ration_need(state, who):
-    """人物每日标准口粮天份；优先读配置 ration_factors 或字符卡字段，保留小型亚人默认半份兼容。"""
+    """人物每日标准口粮天份；启用营养追踪时主角直接按当前形态卡体型磅数/2 计算，保留其余人物与旧测试兼容。"""
+    if who == pov_id(state) and nutrition_enabled(state):
+        return num(form_food_lb(state) / 2.0)
     factors = cfg_raw().get('ration_factors') or {}
     if who in factors:
         return float(factors[who])
@@ -1133,9 +1256,135 @@ def eat_rations(state, eaters, ctx, day, why='赶路', who=None):
         if not need:
             break
     if need:
-        ctx.notes.append(f'第 {day} 天{why}缺干粮 {need:g} 天份（没带够：吃什么要在叙事里交代，或 buy）'
-                         + ('；别人管饭、吃了别的写 fed --by 谁 | --with 物品' if why != '赶路' else ''))
+        ctx.notes.append(f'第 {day} 天{why}未扣足干粮 {need:g} 天份（未带够干粮；勿代编捕猎，可由玩家用随身食物/采买或记未进食）'
+                         + ('；别人管饭或吃别的用 fed --by 谁 | --with 物品' if why != '赶路' else ''))
     return out, need == 0
+
+
+def _deduct_ration_lb(state, need_lb, ctx, day, why='在野外'):
+    """按磅扣除随身或同处车上的干粮（1 份 = 2 磅），返回 (消息列表, 实际扣除磅数)。"""
+    need_lb = round(float(need_lb), 2)
+    if need_lb <= 0:
+        return [], 0.0
+    its = items(state)
+    cat = catalog()
+    from . import contact
+    here = contact.ground_location(state)
+
+    def cart(c):
+        v = its.get(c) or {}
+        return kind_of(v, cat) == 'vehicle' and any(
+            kind_of(a, cat) == 'animal' and a.get('in') in (c, v.get('in')) for a in its.values())
+    pid = pov_id(state)
+    mine = lambda i, v: holder(state, i) == pid or (holder(state, i) is None and v.get('owner') == pid
+                                                          and chain(state, i)[-1] == here and any(cart(c) for c in chain(state, i)[:-1]))
+    candidates = [i for i, v in its.items() if kind_of(v, cat) == 'ration' and mine(i, v)]
+    taken_lb = 0.0
+    out = []
+    need_qty = num(need_lb / 2.0)
+    for iid in candidates:
+        it = its[iid]
+        take = min(need_qty, it.get('qty') or 0)
+        if take:
+            it['qty'] = num(it['qty'] - take)
+            need_qty = num(need_qty - take)
+            taken_lb = round(taken_lb + take * 2.0, 2)
+            out.append(f'{label(it, cat)} -{take:g} 天份（{take * 2:g} 磅，剩 {it["qty"]:g}）')
+        if not it['qty']:
+            del its[iid]
+        if not need_qty:
+            break
+    return out, taken_lb
+
+
+def _settle_day_nutrition(state, cur_day, op, ctx, wild_or_travel, last_form):
+    """跨过午夜时结算 cur_day 的饮食与 SRD 5.2.1 Malnutrition 规则。"""
+    from .clock import calendar_date
+    pid = pov_id(state)
+    pc = state['characters'][pid]
+    nu = pc['nutrition']
+    out = []
+    if wild_or_travel and nu['eaten_lb'] < nu['need_lb'] and op.get('eaters') is None:
+        lines, taken_lb = _deduct_ration_lb(state, nu['need_lb'] - nu['eaten_lb'], ctx, cur_day)
+        out += lines
+        nu['eaten_lb'] = round(nu['eaten_lb'] + taken_lb, 4)
+    need = round(nu['need_lb'], 2)
+    eaten = round(nu['eaten_lb'], 2)
+    state.setdefault('_turn', {}).setdefault('settled_nutrition', {})[cur_day] = {
+        'need_lb': need,
+        'eaten_lb': eaten,
+        'before_hunger_days': nu['hunger_days'],
+        'before_starvation_exhaustion': nu['starvation_exhaustion'],
+        'before_exhaustion': pc.get('exhaustion', 0),
+    }
+    date_txt = calendar_date(cur_day)
+    if need <= 0 or eaten >= need or nu.get('fed_by'):
+        nu['hunger_days'] = 0
+        if nu.get('starvation_exhaustion', 0) > 0 and eaten >= need:
+            nu['starvation_exhaustion'] = 0
+            out.append(f'{date_txt} 已吃足全额食物（{eaten:g}/{need:g} 磅），饥饿力竭锁定解除')
+        elif eaten > 0 and eaten >= need:
+            out.append(f'{date_txt} 饮食已足（{eaten:g}/{need:g} 磅）')
+    elif eaten == 0:
+        nu['hunger_days'] += 1
+        if nu['hunger_days'] >= 5:
+            pc['exhaustion'] = min(6, pc.get('exhaustion', 0) + 1)
+            nu['starvation_exhaustion'] = min(6, nu['starvation_exhaustion'] + 1)
+            msg = f'⚠ {date_txt} 连续第 {nu["hunger_days"]} 天未进食（需 {need:g} 磅）：依 SRD 力竭 +1（当前 {pc["exhaustion"]} 级）'
+            out.append(msg)
+            ctx.notes.append(msg)
+        else:
+            msg = (f'⚠ {date_txt}（第 {cur_day} 天）尚未记录进食（按形态需 {need:g} 磅，已吃 0 磅；连续未吃 {nu["hunger_days"]}/5 天）：'
+                   f'若在城内/据点自理用饭请先确认并补 fed --day {cur_day} --by 地点/谁（或 --with 食物）；确实未吃则照此计入饥饿')
+            out.append(msg)
+            ctx.notes.append(msg)
+    elif eaten < need / 2.0:
+        con_mod = _form_con_mod(state, last_form)
+        total = ctx.roll(op, f'malnutrition-d{cur_day}', '1d20', f'{date_txt} 饮食不足半额体质豁免', con_mod)
+        if total < 10:
+            pc['exhaustion'] = min(6, pc.get('exhaustion', 0) + 1)
+            nu['starvation_exhaustion'] = min(6, nu['starvation_exhaustion'] + 1)
+            msg = f'⚠ {date_txt} 饮食不足半额（{eaten:g}/{need:g} 磅），体质豁免 {total} < DC 10 失败：力竭 +1（当前 {pc["exhaustion"]} 级）'
+            out.append(msg)
+            ctx.notes.append(msg)
+        else:
+            out.append(f'{date_txt} 饮食不足半额（{eaten:g}/{need:g} 磅），体质豁免 {total} ≥ DC 10 成功')
+    else:
+        msg = f'⚠ {date_txt}（第 {cur_day} 天）饮食略欠（{eaten:g}/{need:g} 磅，已达半额未触发豁免）；如有加餐可补 fed --day {cur_day}'
+        out.append(msg)
+        ctx.notes.append(msg)
+    nu['day'] = cur_day + 1
+    nu['need_lb'] = 0.0
+    nu['eaten_lb'] = 0.0
+    nu.pop('fed_by', None)
+    return out
+
+
+def advance_nutrition(state, slices, op, ctx, *, wild_or_travel=False):
+    """按分钟级形态时长比例累加今日食物需求磅数；跨过午夜时结算当日饮食与 SRD 饥饿。"""
+    if not nutrition_enabled(state):
+        return []
+    from .clock import split_clock
+    anchor = state.get('clock_anchor_minutes_of_day', 18 * 60)
+    pc = state['characters'][pov_id(state)]
+    nu = pc['nutrition']
+    out = []
+    for a, b, form_name in slices:
+        cur = a
+        while cur < b:
+            cur_day, _ = split_clock(state, cur)
+            while nu['day'] < cur_day:
+                out += _settle_day_nutrition(state, nu['day'], op, ctx, wild_or_travel, form_name)
+            day_end = cur_day * 1440 - anchor
+            seg_end = min(b, day_end)
+            minutes = seg_end - cur
+            if minutes > 0:
+                daily_lb = form_food_lb(state, form_name)
+                nu['need_lb'] = round(nu['need_lb'] + (minutes / 1440.0) * daily_lb, 4)
+            cur = seg_end
+            if seg_end == day_end:
+                out += _settle_day_nutrition(state, cur_day, op, ctx, wild_or_travel, form_name)
+    return out
 
 
 def feed_need(animal, grass, cat=None):

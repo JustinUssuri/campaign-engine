@@ -25,7 +25,7 @@ def world(monkeypatch):
     config = {'location_chances': [0, 20, 40, 60], 'acquaintance_chance': 33,
               'settlements': {'loc-town': {'population': 200}}, 'capacity_overrides': {}}
     roll_calls = []
-    values = {'chance': 1, 'type': 1, 'speaker': 1}
+    values = {'chance': 1, 'type': 1, 'cr': 1, 'spread': 1, 'channel': 1, 'speaker': 1}
     key = A.rel(AP.DRAWS)
 
     def unstage(files=None):
@@ -258,13 +258,14 @@ def test_location_exploration_roll_checks_that_the_site_is_prepared(world):
 
 def test_version_two_records_each_face_and_familiar_introduction_never_draws_recipe(world, monkeypatch):
     world.config['generation_version'] = 2
-    world.values.update(type=3, scale=6, reward=4)
+    world.values.update(type=3, cr=10, spread=6, channel=4)
     monkeypatch.setattr(people, 'judged', lambda _event: {'npc-friend'})
     s = state(people=('npc-friend',))
     world.advance(s, s)
     here, familiar = AP.draw_key(period(), 'loc-town'), AP.draw_key(period())
-    assert world.rows[here]['dice'] == {'type': 3, 'scale': 6, 'reward': 4}
-    assert (world.rows[here]['type'], world.rows[here]['scale'], world.rows[here]['reward']) == ('探索', 'high', 'hoard')
+    assert world.rows[here]['dice'] == {'type': 3, 'cr': 10, 'spread': 6, 'channel': 4}
+    assert (world.rows[here]['type'], world.rows[here]['cr_band'], world.rows[here]['spread'], world.rows[here]['channel']) == (
+        '探索', '9-12+', 2, '熟人牵线')
     assert set(purpose for key, purpose in world.rolls if key == familiar) == {'chance', 'speaker'}
     receipt_for(world, familiar)
     original = board_quest()
@@ -282,7 +283,7 @@ def test_version_two_records_each_face_and_familiar_introduction_never_draws_rec
 def test_version_two_new_familiar_reserves_one_recipe_and_one_q(world, monkeypatch):
     world.config['generation_version'] = 2
     world.config['settlements']['loc-town']['population'] = 10
-    world.values.update(type=5, scale=1, reward=2)
+    world.values.update(type=5, cr=5, spread=4, channel=5)
     monkeypatch.setattr(people, 'judged', lambda _event: {'npc-friend'})
     s = state(people=('npc-friend',))
     world.advance(s, s)
@@ -292,9 +293,10 @@ def test_version_two_new_familiar_reserves_one_recipe_and_one_q(world, monkeypat
         AP.prepare_new('Q-9010', require_choice=True)
     row, outputs = AP.prepare_new('Q-9010')
     world.ready(outputs)
-    assert (row['draft'], row['type'], row['scale'], row['reward']) == ('Q-9010', '排险', 'small', 'carried')
+    assert (row['draft'], row['type'], row['cr_band'], row['spread'], row['channel']) == (
+        'Q-9010', '排险', '3-5', 1, '沿路线索')
     assert AP.prepare_new('Q-9010', require_choice=True)[0] == row
-    for purpose in ('type', 'scale', 'reward'):
+    for purpose in ('type', 'cr', 'spread', 'channel'):
         assert world.rolls.count((key, purpose)) == 1
     with pytest.raises(SystemExit, match='已为本次回执选定'):
         AP.prepare_new('Q-9011')
@@ -302,20 +304,45 @@ def test_version_two_new_familiar_reserves_one_recipe_and_one_q(world, monkeypat
         AP.delivery_outputs(s, board_quest(), board_quest())
 
 
-def test_extra_reward_closed_face_table(monkeypatch):
-    result = {
-        '寻回或交付': ['commission', None, None, None, None, None],
-        '调查或追查': [None, 'carried', 'hoard', None, None, None],
-        '探索': ['hoard', 'hoard', 'hoard', 'hoard', None, None],
-        '交涉或调停': ['commission', None, None, None, None, None],
-        '排险': [None, 'carried', None, 'hoard', None, None],
-    }
+def test_zero_acquaintance_chance_skips_separate_familiar_roll(world, monkeypatch):
+    world.config['acquaintance_chance'] = 0
+    world.config['settlements']['loc-town']['population'] = 10
+    monkeypatch.setattr(people, 'judged', lambda _event: {'npc-friend'})
+    s = state(people=('npc-friend',))
+    world.advance(s, s)
+    assert AP.draw_key(period()) not in world.rows
+
+
+def test_cr_band_4321_distribution_spread_channel_and_v2_validation(monkeypatch):
     faces = {}
     monkeypatch.setattr(AP, 'roll', lambda _key, purpose, _sides: faces[purpose])
-    assert tuple(result) == AP.PLAY_TYPES
-    for type_face, (play_type, amounts) in enumerate(result.items(), 1):
-        for face, reward in enumerate(amounts, 1):
-            faces.update(type=type_face, scale=face, reward=face)
-            row = AP.recipe('repeatable')
-            assert (row['type'], row['scale'], row['reward']) == (
-                play_type, ('small', 'full', 'full', 'full', 'full', 'high')[face - 1], reward)
+    expected_bands = ['1-2', '1-2', '1-2', '1-2', '3-5', '3-5', '3-5', '6-8', '6-8', '9-12+']
+    expected_spreads = [0, 0, 0, 1, 1, 2]
+    expected_channels = ['公共聚点', '公共聚点', '同场办事', '熟人牵线', '沿路线索', '余波新物']
+    for cr_face, band in enumerate(expected_bands, 1):
+        faces.update(type=2, cr=cr_face, spread=((cr_face - 1) % 6) + 1, channel=((cr_face - 1) % 6) + 1)
+        row = AP.recipe('repeatable')
+        assert (row['type'], row['cr_band'], row['spread'], row['channel']) == (
+            '调查或追查', band, expected_spreads[(cr_face - 1) % 6], expected_channels[(cr_face - 1) % 6])
+
+    draw = {'source': 'location', 'target': 'loc-town', 'type': '探索', 'cr_band': '3-5', 'dice': {'type': 3, 'cr': 6}}
+    quest = {
+        'id': 'Q-9020', 'kind': 'side', 'source': 'location', 'home': 'loc-town', 'clock': 'discovery',
+        'play_type': '探索', 'cr_band': '3-5', 'difficulty_basis': '幽暗裂隙守卫。',
+        'adaptation': {
+            'mode': 'original', 'source': '原创', 'section': '第一节', 'fit': '适配当地',
+            'approaches': [{'action': '潜入侧隙', 'result': '避开正门'}, {'action': '正门破锁', 'result': '惊动守卫'}],
+            'reachable_result': '取回遗迹封匣',
+        },
+        'entries': {'site': {'kind': 'site', 'ref': 'loc-board', 'text': '裂隙入口', 'objectives': ['reach']}},
+        'objectives': {'reach': {'text': '探查裂隙'}},
+        'outcomes': {'cleared': {'text': '摸清裂隙并带出遗物', 'after': ['reach'], 'xp_cr': '1/2'}},
+    }
+    with pytest.raises(SystemExit, match='CR >= 1'):
+        quest_defs.validate_draw(quest, draw)
+    quest['outcomes']['cleared']['xp_cr'] = 3
+    monkeypatch.setattr(A, 'load', lambda _path: {'概况': '无宝堆'})
+    with pytest.raises(SystemExit, match='探索支线须在现场备齐已挑完的宝堆'):
+        quest_defs.validate_draw(quest, draw)
+    monkeypatch.setattr(A, 'load', lambda _path: {'概况': '有宝堆', '宝堆': {'钱': '120 gp', '骰': {'钱': '120 gp', '物品': [{}]}, '物品': [{'名': 'Potion of Healing'}], '藏在': '石龛'}})
+    quest_defs.validate_draw(quest, draw)

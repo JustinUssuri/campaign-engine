@@ -3,12 +3,12 @@
 import json
 import re
 
-from . import facts as F, items as I, people as PP, scene as SCENE, schedule as SC, store
+from . import facts as F, items as I, people as PP, persona as PS, scene as SCENE, schedule as SC, store
 from .knowledge import entities, mentioned, topics
 
-LIMIT = 1500
-MAX_NPCS = 5
-OFFER_PREFIXES = ('【短冒险入口】', '【主动来找】')
+LIMIT = None
+MAX_NPCS = None
+OFFER_PREFIXES = ('【短冒险入口】', '【远方路标】', '【主动来找】')
 IGNORED_PREFIXES = (
     '<agent-message',
     '<subagent_notification',
@@ -30,9 +30,13 @@ def name(ents, x, state=None):
     return pov_name(state, ents) if x == pov_id(state) else ((ents.get(x) or {}).get('names') or [x])[0]
 
 
-def short(text, n):
-    text = re.sub(r'\s+', ' ', text or '').strip()
-    return text if len(text) <= n else text[:n - 1] + '…'
+def clean(text):
+    return re.sub(r'\s+', ' ', text or '').strip()
+
+
+def short(text, n=None):
+    text = clean(text)
+    return text if n is None or len(text) <= n else text[:n - 1] + '…'
 
 
 def secret_compact(L, nid, state=None, ents=None):
@@ -41,15 +45,15 @@ def secret_compact(L, nid, state=None, ents=None):
     pname = pov_name(state, ents)
     parts = []
     if sec['知道']:
-        known = '、'.join(short(re.split(r'[，（；]', v)[0].replace(pname, ''), 28) for v in sec['知道'][:3])
+        known = '、'.join(clean(re.split(r'[，（；]', v)[0].replace(pname, '')) for v in sec['知道'])
         parts.append(f'知:{known}')
     beliefs = []
     for v in sec['不知道']:
         actual, sep, wrong = v.rpartition('（他以为：')
         if sep:
-            beliefs.append(f"{short(re.split(r'[，（；]', actual)[0].replace(pname, ''), 20)}→以为{short(wrong.removesuffix('）'), 20)}")
+            beliefs.append(f"{clean(re.split(r'[，（；]', actual)[0].replace(pname, ''))}→以为{clean(wrong.removesuffix('）'))}")
     if beliefs:
-        parts.append('误:' + '、'.join(beliefs[:2]))
+        parts.append('误:' + '、'.join(beliefs))
     return '；'.join(parts)
 
 
@@ -82,6 +86,28 @@ def background_line(state, at_commit=False):
     return '\n'.join(text for _, text in background_rows(state, at_commit))
 
 
+def quest_lines(state, ents):
+    """当前已知或跟进中的结构化任务摘要（只读公开字段，不泄密）。"""
+    live = [q for q in state.get('quests') or [] if q.get('quest_version') == 1 and q.get('status') in ('open', 'active')]
+    if not live:
+        return []
+    from .quest_defs import definitions
+    defs = definitions()
+    out = []
+    for q in live:
+        defn = defs.get(q['id']) or {}
+        status = '已知未接（接手用 quest accept）' if q['status'] == 'open' else '跟进中（完结用 quest resolve）'
+        sites = [f'{name(ents, s)}({s})' for s in defn.get('sites') or () if s in ents]
+        todo = [oid for oid, row in (q.get('objectives') or {}).items() if not row.get('achieved')]
+        bits = [status]
+        if sites:
+            bits.append('地点：' + '、'.join(sites))
+        if todo:
+            bits.append('待办：' + '、'.join(todo))
+        out.append(f"【任务】{q['id']} {q['title']}（{'｜'.join(bits)}）")
+    return out
+
+
 def supply(state, text=''):
     """无状态、幂等、约 500–1,500 字的当前场面快照。→ (文本, {npcs, topics})。"""
     from . import agenda as WQ, billing, effects as EF, equipment as EQ, opportunities as OP, travel as JV
@@ -94,7 +120,7 @@ def supply(state, text=''):
     named = sorted(mentioned(prompt, ents, ('npc',)), key=lambda nid: (
         min((prompt.find(alias) for alias in [nid] + (ents[nid].get('sure') or ents[nid].get('names') or [])
              if alias and alias in prompt), default=len(prompt)), nid))
-    npcs = list(dict.fromkeys(named + present))[:MAX_NPCS]
+    npcs = list(dict.fromkeys(named + present))
     terms = topic_terms(prompt, ents)
 
     lines = [SCENE.summary(state, ents)]
@@ -104,66 +130,63 @@ def supply(state, text=''):
         lines.append(f'【{mode}】{c["by"]}（{c.get("since", "")}；豁免 {c.get("save")} DC {c.get("dc")}）')
     if due := SC.scene_due_summary(state, ents):
         lines.append(due)
+    lines.extend(quest_lines(state, ents))
     if bill_hint := billing.hint(state):
         lines.append(bill_hint)
     if state.get('effects'):
-        lines.append('【效果】' + short(EF.listing(state, pid), 120))
+        lines.append('【效果】' + clean(EF.listing(state, pid)))
     if (state.get('journey') or {}).get('status') in ('进行', '暂停'):
-        lines.append('【行程】' + short(JV.listing(state), 120))
+        lines.append('【行程】' + clean(JV.listing(state)))
     if I.in_hand(state):
         lines.append(f'【手里】{I.hand_line(state)}')
     if led := I.led_line(state):
         lines.append(f'【牵着】{led}')
     pc_gear = EQ.summary(state, pid, compact=True)
     if pc_gear and not pc_gear.endswith('无已登记装备'):
-        lines.append(short(pc_gear, 120))
+        lines.append(clean(pc_gear))
+    if habits := state.get('habits'):
+        lines.append('【简化习惯】' + '；'.join(f'{k}（{v["when"]}→{v["do"]}）' for k, v in habits.items()))
 
     planned = None
     if getattr(WQ.todo, '__module__', '') == WQ.__name__ and getattr(WQ.background, '__module__', '') == WQ.__name__:
         from . import prep
         planned = prep.plan(state)
     if world := (WQ.todo(state) if planned is None else WQ.todo(state, planned)):
-        lines.append('【世界·先交给子代理】' + short('；'.join(world), 160))
-    for _k, bg in background_rows(state, planned=planned)[:2]:
-        lines.append(short(bg, 140))
+        lines.append('【世界·先交给子代理】' + clean('；'.join(world)))
+    for _k, bg in background_rows(state, planned=planned):
+        lines.append(clean(bg))
 
     L = F.ledger(state)
     events = store.read_events(state)
     if npcs:
         for nid in npcs:
-            spot = '在场' if nid in present else ('不在场:' + short(str((sc.get('off_scene_npcs') or {}).get(nid) or '未定'), 16))
+            spot = '在场' if nid in present else ('不在场:' + clean(str((sc.get('off_scene_npcs') or {}).get(nid) or '未定')))
             bits = []
             for row in PP.npc_lines(state, L, nid, ents, events, npcs):
                 if row.startswith('【关系】还没记'):
                     continue
                 if row.startswith(('【关系】', '【心里】', '【未了】')):
-                    bits.append(short(row, 48))
+                    bits.append(clean(row))
+            if pers := PS.brief(nid):
+                bits.append('性格:' + clean(pers))
             if sec := secret_compact(L, nid, state, ents):
                 bits.append(sec)
             gear = EQ.summary(state, nid, compact=True)
             if gear and not gear.endswith('无已登记装备'):
-                bits.append(short(gear, 48))
+                bits.append(clean(gear))
             lines.append(f'【{name(ents, nid, state)}·{spot}】' + ('｜'.join(bits) or '无特记；查 recall --full'))
         lines.append('（秘密省略不判知情；核实查 recall 人名 --full）')
 
     scene = WQ.scene_lines(state, npcs, ents, lambda _line: False)
     for x in scene:
         if x.startswith(('【现场】', '【初见', '【可发现】', '【这里在传】', *OFFER_PREFIXES)):
-            lines.append(short(x, 110))
+            lines.append(clean(x))
     if pub := OP.provision(state):
-        lines.append(short(pub, 110))
+        lines.append(clean(pub))
     if warns := warnings(state):
-        lines.append(f'【警告 {len(warns)}】' + short('；'.join(warns[:2]), 140))
+        lines.append(f'【警告 {len(warns)}】' + clean('；'.join(warns)))
 
-    out, used = [], 0
-    for line in lines:
-        if not line:
-            continue
-        if used + len(line) + 1 > LIMIT and out:
-            break
-        out.append(line)
-        used += len(line) + 1
-    return '\n'.join(out), {'npcs': npcs, 'topics': list(terms.values())}
+    return '\n'.join(line for line in lines if line), {'npcs': npcs, 'topics': list(terms.values())}
 
 
 def hook(state, raw):

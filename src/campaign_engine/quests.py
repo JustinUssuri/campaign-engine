@@ -6,13 +6,11 @@ import yaml
 
 from . import agenda as A, contact, facts, items, registry, xp
 from .knowledge import entities, parse_entities, registry_data
-from .quest_defs import DRAFTS, closed_id, definitions
+from .quest_defs import closed_id, definitions
 from .store import ENTITIES, ROOT, read_text
 
 REGISTRY = str(ENTITIES.relative_to(ROOT))
-REWARD_RECEIPTS = A.W / 'quest-rewards.yaml'
 VERSION = 1
-SHELVE_MINUTES = 10 * 1440
 
 
 def structured(row):
@@ -55,30 +53,7 @@ def actionable(quest, entry, row=None):
                for oid in entry['objectives'])
 
 
-def shelving_due(state, row, quest):
-    first = row.get('first_seen')
-    return (quest.get('clock') == 'discovery' and row['status'] == 'open'
-            and first is not None and A.now_of(state) >= first['minute'] + SHELVE_MINUTES)
-
-
-def shelve(state, ctx):
-    """Record the end of an unaccepted discovery window at the next actual commit."""
-    pending = [q for q in state.get('quests') or [] if structured(q) and q.get('first_seen') and q['status'] == 'open']
-    if not pending:
-        return
-    defs = definitions()
-    for row in pending:
-        if shelving_due(state, row, defs.get(row['id']) or {}):
-            row.update(status='shelved', shelved=ctx.event_id)
-
-
-def available(state, quest, entry, files=None, *, rumor=None):
-    qid = quest['id']
-    current = get(state, qid)
-    if archived(state, qid):
-        return False
-    if current and (current['status'] == 'shelved' or shelving_due(state, current, quest)):
-        return False
+def _entry_live(state, quest, entry, files=None, *, rumor=None):
     if not entry_available(state, entry, files):
         return False
     if entry['kind'] != 'rumor':
@@ -88,12 +63,39 @@ def available(state, quest, entry, files=None, *, rumor=None):
     if not rumor:
         return False
     linked = rumor.get('支线任务')
-    if (linked or quest.get('source')) and linked != qid:
+    if (linked or quest.get('source')) and linked != quest['id']:
         return False
     if linked and entry['text'].strip() != str(rumor.get('原话') or '').strip():
         return False
     start, end = A.rumor_window(state, rumor, quest=quest)
     return start <= A.now_of(state) < end
+
+
+def shelving_due(state, row, quest, files=None):
+    return (quest.get('clock') == 'world' and row['status'] == 'open'
+            and not any(_entry_live(state, quest, entry, files) for entry in quest['entries'].values()))
+
+
+def shelve(state, ctx):
+    """Record the end of an expired clock:world window at the next actual commit."""
+    pending = [q for q in state.get('quests') or [] if structured(q) and q['status'] == 'open']
+    if not pending:
+        return
+    defs = definitions()
+    for row in pending:
+        quest = defs.get(row['id']) or {}
+        if quest and shelving_due(state, row, quest, ctx.files):
+            row.update(status='shelved', shelved=ctx.event_id)
+
+
+def available(state, quest, entry, files=None, *, rumor=None):
+    qid = quest['id']
+    current = get(state, qid)
+    if archived(state, qid):
+        return False
+    if current and (current['status'] == 'shelved' or shelving_due(state, current, quest, files)):
+        return False
+    return _entry_live(state, quest, entry, files, rumor=rumor)
 
 
 def linked_rumor_available(state, rid, rumor, files=None):
@@ -147,8 +149,10 @@ def evidence_facts():
     prepared = definitions()
     goals = {row['requires']['fact'] for definition in prepared.values() for row in definition['objectives'].values()
              if (row.get('requires') or {}).get('fact')}
-    return goals | {fact for definition in (*prepared.values(), *A.load(DRAFTS).values())
-                    if (fact := (definition.get('reward') or {}).get('found_fact'))}
+    hoard_facts = {proof for path in (A.SITES.glob('loc-*.yaml') if A.SITES.exists() else ())
+                   if (proof := ((A.load(path).get('宝堆') or {}).get('发现凭据')))}
+    return goals | hoard_facts | {fact for definition in prepared.values()
+                                  if (fact := (definition.get('reward') or {}).get('found_fact'))}
 
 
 def known_facts(state, event, new_facts):
@@ -211,10 +215,6 @@ def discover(state, definition, entry_id, ctx, *, print_text=False, text=None, m
         minute = A.now_of(state) if minute is None else minute
         first = row.get('first_seen')
         if first is None or (first['event'] == ctx.event_id and minute < first['minute']):
-            accepted_at = getattr(ctx, 'quest_acceptances', {}).get(qid)
-            if (definition.get('clock') == 'discovery' and accepted_at is not None
-                    and accepted_at >= minute + SHELVE_MINUTES):
-                raise SystemExit(f'{qid} 的邀请已搁置')
             row['first_seen'] = {'event': ctx.event_id, 'minute': minute}
     if entry_id in row['entries']:
         return []
@@ -241,7 +241,8 @@ def read_board(state, group_id, ctx):
 
 
 def rumor_discoveries(before, state, ctx, narration, raw):
-    if not narration or not A.on():
+    told = {raw} if isinstance(raw, str) else set(raw or ())
+    if not narration or not A.on() or not told:
         return
     defs = definitions()
     rumors = file_rows(A.RUMORS, ctx.files) if defs else {}
@@ -249,7 +250,7 @@ def rumor_discoveries(before, state, ctx, narration, raw):
         if archived(state, q['id']):
             continue
         for eid, entry in q['entries'].items():
-            if entry['kind'] != 'rumor':
+            if entry['kind'] != 'rumor' or entry['ref'] not in told:
                 continue
             rumor = rumors.get(entry['ref'])
             if not rumor or not rumor.get('原话'):
@@ -360,8 +361,8 @@ def reward_action(state, op, ctx, definition):
     if reward['kind'] == 'hoard':
         raise SystemExit('宝堆须到实际藏处翻出，用 loot 登记')
     qid = definition['id']
-    claims = dict(file_rows(REWARD_RECEIPTS, ctx.files))
-    if qid in claims:
+    reward_item_id = items.new_id(f'quest reward {qid}')
+    if not reward.get('item') and reward_item_id in (state.get('items') or {}):
         raise SystemExit('这件任务实物已经交付')
     loc = contact.ground_location(state)
     if reward['kind'] == 'commission':
@@ -383,11 +384,9 @@ def reward_action(state, op, ctx, definition):
         if not row or reward['holder'] not in items.owners(row) or items.holder(state, iid) != reward['holder']:
             raise SystemExit('该物品已不在原持有人手中，按实际去向处理')
     snapshot = {key: reward[key] for key in ('item', 'asset', 'holder', 'provenance') if key in reward}
-    snapshot['id'] = items.new_id(f'quest reward {qid}')
+    snapshot['id'] = reward_item_id
     out = apply_reward(state, ctx, snapshot)
     op['quest_reward'] = snapshot
-    claims[qid] = {'event': ctx.event_id, 'item': iid or snapshot['id']}
-    ctx.files[A.rel(REWARD_RECEIPTS)] = A.dump(claims)
     return out
 
 
@@ -416,10 +415,6 @@ def action(state, op, ctx, definition, *, defer=True):
                 available(state, definition, entry, ctx.files) for entry in definition['entries'].values()):
             raise SystemExit(f'{qid} 的机会已不可接手')
         q.update(status='active', accepted=ctx.event_id)
-        if definition.get('clock') == 'discovery':
-            if not hasattr(ctx, 'quest_acceptances'):
-                ctx.quest_acceptances = {}
-            ctx.quest_acceptances[qid] = A.now_of(state)
         return [f"{qid} 开始跟进：{q['title']}"]
     if q['status'] != 'active':
         raise SystemExit(f'{qid} 要在实际开始跟进后登记成果')

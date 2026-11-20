@@ -47,7 +47,7 @@ properties:
   heard:
     type: [array, string]
     items: {type: string}
-    description: 'heard: 玩家正文里她实际听清的传闻或主动递话 ID。供给有【短冒险入口】或【主动来找】时照其 ID 登记。主动递话还要实际接触登记的递话人，正文写出至少两个该消息特有的关键词。普通【这里在传】仍可由正文关键词识别。'
+    description: 'heard: 玩家正文里她实际听清的传闻或主动递话 ID。供给有【短冒险入口】、【远方路标】或【主动来找】时照其 ID 登记。主动递话还要实际接触登记的递话人，正文写出至少两个该消息特有的关键词。普通【这里在传】仍可由正文关键词识别。'
   checks:
     type: string
     description: 'checks: 检定一行，“魅力(游说) +3 vs DC15, d20=5 → 8 失败”'

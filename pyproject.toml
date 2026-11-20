@@ -16,6 +16,12 @@ dependencies = [
   "ruamel.yaml>=0.18",
 ]
 
+[project.optional-dependencies]
+semantic = [
+  "fastembed>=0.5",
+  "numpy>=1.26",
+]
+
 [dependency-groups]
 dev = [
   "pytest>=8",

@@ -26,27 +26,58 @@ def snippet(text, term, width=40):
     return ('…' if i > width else '') + text[max(0, i - width):i + len(term) + width] + ('…' if i + len(term) + width < len(text) else '')
 
 
-def find(state, a):
-    """find：命中的事件贴好勘误再给（原文命中才算；错句后面跟着勘误，挂不上的旧更正在“被更正”里）。"""
+def _sem_line(state, h, corr):
+    """把 vec.search 命中的一条 sent/fact 格式化并贴上勘误。"""
     from . import errata as ER
-    raw = [e for e in read_events(state)
+    eid = f"E{h['evno']:04d}" if h['evno'] > 0 else 'W'
+    if h['kind'] == 'fact':
+        return f"〔{h['field']}〕{h['raw']}"
+    return ER.mark_sentence(eid, h['field'], h['raw'], corr.get(eid, []))
+
+
+def find(state, a):
+    """find：原文命中与向量+BM25混合召回合并，贴好勘误再给（错句后面跟着勘误，挂不上的旧更正在“被更正”里）。"""
+    from . import errata as ER, index as IX, vec as V
+    events = read_events(state)
+    by_id = {e['id']: e for e in events if e.get('id')}
+    raw = [e for e in events
            if any(isinstance(v, str) and a.term in v for v in e.values()) or any(a.term in o for o in e.get('other', []))]
+    exact_tail = raw[-a.last:] if a.last else raw
+    limit = a.last or len(raw) or 15
+    sem = V.search_events(state, a.term, limit=limit)
+    sem_by_id = {s['eid']: s for s in sem if s['eid'] in by_id}
+
+    # 精确命中 <= 3 条（如测例/专有名词）优先保底；精确命中很多时，用混合相关性把早期关键事件捞到前排
+    picked, seen = [], set()
+    first = [e['id'] for e in exact_tail] + list(sem_by_id) if len(raw) <= 3 else list(sem_by_id) + [e['id'] for e in reversed(exact_tail)]
+    for eid in first:
+        if eid in by_id and eid not in seen:
+            seen.add(eid)
+            picked.append(by_id[eid])
+            if a.last and len(picked) >= a.last:
+                break
+
+    sem_ids = [s['eid'] for s in sem if s['eid'] in seen]
+    corr = IX.corrections(state, sem_ids) if sem_ids else {}
     hits = []
-    for e in ER.mark_events(state, raw[-a.last:] if a.last else raw):
+    for e in ER.mark_events(state, picked):
         texts = {k: v for k, v in e.items() if isinstance(v, str) and a.term in v}
         texts.update({f'other{n}': o for n, o in enumerate(e.get('other', [])) if a.term in o})
         more = {'被更正': e['被更正']} if e.get('被更正') else {}
+        matched = [_sem_line(state, h, corr) for h in sem_by_id[e['id']]['hits']] if e['id'] in sem_by_id else []
         if a.brief:
-            hits.append(f"{e['id']} {e.get('title', '')}｜" + ' / '.join(ER.snippet(v, a.term) for v in list(texts.values())[:2])
+            body = ' / '.join(ER.snippet(v, a.term) for v in list(texts.values())[:2]) if texts else ' / '.join(matched[:2])
+            hits.append(f"{e['id']} {e.get('title', '')}｜{body}"
                         + (f"｜被更正：{ER.cut('；'.join(more['被更正']), 120)}" if more else ''))
         else:
-            hits.append({'id': e['id'], 'title': e.get('title'), **{k: v for k, v in texts.items() if k != 'title'}, **more})
+            extra = {'matched': matched} if not texts and matched else {}
+            hits.append({'id': e['id'], 'title': e.get('title'), **{k: v for k, v in texts.items() if k != 'title'}, **extra, **more})
     return hits
 
 
 def sentence_hit(hit, term, cap=260):
-    """find 命中（dict）→ “E#### 标题｜含词的整句 …”：ruling 优先，再 knows/叙事/其他。"""
-    order = sorted((k for k in hit if k not in ('id', 'title', 'recalled', 'tags', 'session', 'time', 'clock_to')),
+    """find 命中（dict）→ “E#### 标题｜含词的整句 …”：ruling 优先，再 knows/叙事/其他；语义命中取 matched。"""
+    order = sorted((k for k in hit if k not in ('id', 'title', 'recalled', 'tags', 'session', 'time', 'clock_to', 'matched', '被更正')),
                    key=lambda k: (k != 'ruling', k != 'narration', k))
     out = []
     for k in order:
@@ -54,6 +85,8 @@ def sentence_hit(hit, term, cap=260):
             s = s.strip()
             if term in s and s not in out:
                 out.append(s)
+    if not out and hit.get('matched'):
+        out = [str(x).strip() for x in hit['matched'] if str(x).strip()]
     body = ' '.join(out)
     if not body:
         return None  # 只在 recalled（查询词）里出现的不算命中
@@ -378,8 +411,16 @@ def npc_topic_records(state, nid, term, known=None, include_profile=True):
     known = known if known is not None else [x for x in F.everything_known(state, nid) if x[0].kind != '秘密']
     matched = [x for x in known if (x[0].topic and x[0].topic in tids)
              or (tid and tid in x[0].about) or any(has(x[0].value, v) for v in tv)]
-    knows = [F.line(*x) for x in matched]
     said, heard = old_lines(state, nid, tv, tids)
+    sem_facts, sem_said, sem_heard = _semantic_npc_hits(state, nid, term, known, tids,
+                                                        {x[0].id for x in matched},
+                                                        {s.split(' ', 1)[0] for s in said},
+                                                        {s.split(' ', 1)[0] for s in heard},
+                                                        limit=5)
+    matched = matched + sem_facts
+    knows = [F.line(*x) for x in matched]
+    said = (said + sem_said)[:5]
+    heard = (heard + sem_heard)[:5]
     answers = A.npc_answers(state, nid, [term]).get(term, [])
     latest = max([int(n) for line in said + heard for n in re.findall(r'E(\d+)', line)] or [0])
     answers = [a for a in answers if int(a['截至'][1:]) >= latest]
@@ -516,7 +557,85 @@ def raw_ids(state):
     return cached(key, [ENTITIES], build)
 
 
-def old_lines(state, nid, words, tids, keep=3):
+def _npc_sent_filters(raws):
+    """该 NPC 说过（said）和当面听到（heard，排除 ~ 不当面段落）的 SQL 过滤条件。"""
+    ph = ','.join('?' * len(raws))
+    said_sql = f'sent.speaker in ({ph})'
+    heard_sql = (f"sent.field in ('ruling', 'player') and sent.evno in "
+                 f'(select evno from evp where raw in ({ph})) and '
+                 f"(sent.speaker is null or (sent.speaker not in ({ph}) and sent.speaker not like '~%' and sent.speaker not like '～%'))")
+    return said_sql, heard_sql, raws + raws
+
+
+def _format_sent_rows(state, rows, tids):
+    """把 sent 行列表按时间排序，并贴上话题标签、勘误与更正标记。→ [(tagged_bool, line)]"""
+    if not rows:
+        return []
+    from . import errata as ER, index as IX
+    ids = {r[0].split(':')[0] for r in rows}
+    corr = IX.corrections(state, ids)
+    tags = {}
+    for sid, topic, role, _q, _by in IX.labels(state, sids={r[0] for r in rows}):
+        tags.setdefault(sid, []).append(f'{topic}·{role}')
+    out = []
+    for sid, _n, _f, _who, text in sorted({r[0]: r for r in rows}.values(), key=lambda r: IX.sid_key(r[0])):
+        eid, code = sid.split(':')[0], sid.split(':')[1][:1]
+        extra = f"〔标：{'、'.join(tags[sid])}〕" if sid in tags else ''  # 勘误、更正贴在句子里（engine/errata.py）
+        text = ER.mark_sentence(eid, oldrec.CODE.get(code, 'ruling'), text, corr.get(eid, []))
+        out.append((any(t.split('·')[0] in tids for t in tags.get(sid, [])), f'{sid} {text}{extra}'))
+    return out
+
+
+def _semantic_npc_hits(state, nid, term, known, tids, seen_fids, seen_said, seen_heard, limit=5):
+    """在 nid 有权限访问的 sent（said/heard）与非秘密 known facts 内补充向量+BM25命中。"""
+    from . import index as IX, vec as V
+    if not nid:
+        return [], [], []
+    con = V.sync(state, create=False)
+    if con is None:
+        return [], [], []
+    con.close()
+    raws = raw_ids(state).get(nid) or []
+    ix_con = IX.sync(state)
+    allowed_said, allowed_heard = set(), set()
+    if raws:
+        said_sql, heard_sql, heard_args = _npc_sent_filters(raws)
+        allowed_said = {r[0] for r in ix_con.execute(f'select sid from sent where {said_sql}', raws)}
+        allowed_heard = {r[0] for r in ix_con.execute(f'select sid from sent where {heard_sql}', heard_args)}
+    known_by_id = {x[0].id: x for x in known if not x[0].id.startswith('k:')}
+    allowed_keys = ({f's:{sid}' for sid in allowed_said | allowed_heard}
+                    | {f'f:{fid}' for fid in known_by_id})
+    hits = V.search(state, term, allowed_keys=allowed_keys, limit=limit, min_cos=0.45)
+    if not hits:
+        return [], [], []
+    sem_facts, said_sids, heard_sids = [], [], []
+    for h in hits:
+        if h['kind'] == 'fact':
+            fid = h['key'][2:]
+            if fid not in seen_fids and fid in known_by_id and len(sem_facts) < limit:
+                seen_fids.add(fid)
+                sem_facts.append(known_by_id[fid])
+        elif h['kind'] == 'sent':
+            sid = h['key'][2:]
+            if sid in allowed_said and sid not in seen_said and len(said_sids) < limit:
+                seen_said.add(sid)
+                said_sids.append(sid)
+            elif sid in allowed_heard and sid not in seen_heard and len(heard_sids) < limit:
+                seen_heard.add(sid)
+                heard_sids.append(sid)
+        if len(sem_facts) >= limit and len(said_sids) >= limit and len(heard_sids) >= limit:
+            break
+    fetch = said_sids + heard_sids
+    if not fetch:
+        return sem_facts, [], []
+    ph = ','.join('?' * len(fetch))
+    rows = {r[0]: r for r in ix_con.execute(f'select {IX.SENT_COLS} from sent where sid in ({ph})', fetch)}
+    sem_said = [line for _, line in _format_sent_rows(state, [rows[s] for s in said_sids if s in rows], tids)]
+    sem_heard = [line for _, line in _format_sent_rows(state, [rows[s] for s in heard_sids if s in rows], tids)]
+    return sem_facts, sem_said, sem_heard
+
+
+def old_lines(state, nid, words, tids, keep=5):
     """他知道的原话：(他自己的话和判断, 他当面听到的原句)，各取最近 keep 句；标过这个话题的句子都留。
     说话人取 NPC判断（X）的名字；听到＝那一回合他当面开口了（NPC判断，不带 ~），不按在场名单（2026-10-19）。
     句子带上后来的、内容对得上的更正和话题标签。"""
@@ -524,38 +643,19 @@ def old_lines(state, nid, words, tids, keep=3):
     raws = raw_ids(state).get(nid) or []
     if not raws:
         return [], []
-    ph = ','.join('?' * len(raws))
-    said_sql, heard_sql = f'sent.speaker in ({ph})', (f"sent.field in ('ruling', 'player') and sent.evno in "
-                                                     f'(select evno from evp where raw in ({ph})) and '
-                                                     f'(sent.speaker is null or sent.speaker not in ({ph}))')
+    said_sql, heard_sql, heard_args = _npc_sent_filters(raws)
     said = IX.old_sentences(state, words, said_sql, raws, keep)
-    heard = IX.old_sentences(state, words, heard_sql, raws + raws, keep)
+    heard = IX.old_sentences(state, words, heard_sql, heard_args, keep)
     lab = [r for t in tids for r in IX.labels(state, t)]
     if lab:  # 标过这个话题的句子是挑过的：说话人或在场对得上就都留（原句里不一定有查的词）
         rids = {r for x in lab if (r := IX.rowid_of(x[0]))}
         con = IX.sync(state)
         q = ','.join('?' * len(rids))
         said += list(con.execute(f'select {IX.SENT_COLS} from sent where rowid in ({q}) and {said_sql}', (*rids, *raws)))
-        heard += list(con.execute(f'select {IX.SENT_COLS} from sent where rowid in ({q}) and {heard_sql}', (*rids, *raws, *raws)))
-    rows = said + heard
-    if not rows:
+        heard += list(con.execute(f'select {IX.SENT_COLS} from sent where rowid in ({q}) and {heard_sql}', (*rids, *heard_args)))
+    if not said and not heard:
         return [], []
-    ids = {r[0].split(':')[0] for r in rows}
-    corr = IX.corrections(state, ids)
-    from . import errata as ER
-    tags = {}
-    for sid, topic, role, _q, _by in IX.labels(state, sids={r[0] for r in rows}):
-        tags.setdefault(sid, []).append(f'{topic}·{role}')
-
-    def fmt(rs):
-        out = []
-        for sid, _n, _f, _who, text in sorted({r[0]: r for r in rs}.values(), key=lambda r: IX.sid_key(r[0])):
-            eid, code = sid.split(':')[0], sid.split(':')[1][:1]
-            extra = f"〔标：{'、'.join(tags[sid])}〕" if sid in tags else ''  # 勘误、更正贴在句子里（engine/errata.py）
-            text = ER.mark_sentence(eid, oldrec.CODE.get(code, 'ruling'), text, corr.get(eid, []))
-            out.append((any(t.split('·')[0] in tids for t in tags.get(sid, [])), f'{sid} {text}{extra}'))
-        return pick(out, keep)
-    return fmt(said), fmt(heard)
+    return pick(_format_sent_rows(state, said, tids), keep), pick(_format_sent_rows(state, heard, tids), keep)
 
 
 def present_events(state, nid, limit=20):
@@ -618,8 +718,8 @@ def recall_text(out):
         L.append('新增：' + ('；'.join(ER.cut(b, 110) for b in out['since_last_recall']) or '无'))
     shown_answers = {}
     for t, v in out['topics'].items():
-        kn = v['knows'] if isinstance(v['knows'], str) else '；'.join(k[:80] for k in v['knows'][-3:])
-        co = v['cooccur'] if isinstance(v['cooccur'], str) else '、'.join(c.split(' ')[0] for c in v['cooccur'][-3:])
+        kn = v['knows'] if isinstance(v['knows'], str) else '；'.join(k[:80] for k in v['knows'][-5:])
+        co = v['cooccur'] if isinstance(v['cooccur'], str) else '、'.join(c.split(' ')[0] for c in v['cooccur'][-5:])
         L.append(f"话题「{t}」知情：{kn}｜同现：{co}" + (f"｜结论：{v['verdict']}" if v.get('verdict') else ''))
         if v.get('profile') and 'since_last_recall' in out:
             L.append('  相关设定：' + ' ／ '.join(ER.cut(x, 220) for x in v['profile']))
@@ -734,13 +834,15 @@ def register(raw):
         from .quest_defs import definitions
         if eid.upper() in definitions():
             raise SystemExit(f'{eid} 由任务定义保留，实际发现时随回合登记')
-    if kind == 'npc' and eid not in have:  # 同一个人只有一个 ID（E2888：世界层的 npc-mardek 没进名册，主持另建 npc-madek）
+    if kind in ('npc', 'loc') and eid not in have:  # 同一个人/地点只有一个 ID（E2888：npc-mardek/npc-madek；E4291：灰泉驼驿双ID）
+        noun = '同一个人' if kind == 'npc' else '同一个地点'
+        other_hint = '真是另一个人' if kind == 'npc' else '真是另一个同名地点'
         for n in (x for x in ns if not x.startswith('?')):
-            other = next((k for k, v in ents.items() if k != eid and k.startswith('npc-')
+            other = next((k for k, v in ents.items() if k != eid and k.startswith(f'{kind}-')
                           and n in (v.get('sure') or [])), None)
             if other:
-                raise SystemExit(f'“{n}”已经登记为 {other}：同一个人就用 {other}（只补别名写 {other}=新别名）；'
-                                 f'真是另一个人，这个名字写成 ?{n}，再给一个分得开的名字')
+                raise SystemExit(f'“{n}”已经登记为 {other}：{noun}就用 {other}（只补别名写 {other}=新别名）；'
+                                 f'{other_hint}，这个名字写成 ?{n}，再给一个分得开的名字')
     if ns:
         text = read_text(ENTITIES)
         new = registry.add_names(text, have[eid], eid, ns) if eid in have else registry.add_entity(text, kind, eid, ns)

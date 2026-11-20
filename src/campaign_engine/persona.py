@@ -162,6 +162,15 @@ def text(nid):
     return '骨架（骰的，照它演）：' + skeleton_text(sk) if sk else ''
 
 
+def brief(nid):
+    """供给用的一句表面底色（只取底卡表层或骨架待人/习性，不带里层与露出来）。"""
+    w = written(nid)
+    if w.get('表'):
+        return w['表']
+    sk = (registry().get(nid) or {}).get('骰') or {}
+    return '；'.join(sk[k] for k in ('待人', '毛病', '自己的事') if sk.get(k))
+
+
 # ---------- 本会话递过谁（开局、压缩后清零：session.clear_own 删掉会话目录里的文件） ----------
 def shown():
     from .session import own_path

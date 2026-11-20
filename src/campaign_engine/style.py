@@ -123,8 +123,8 @@ def meta_issues(text):
         bare = re.sub(r'“[^”]*”', '', para)
         if META_PARA.match(bare) and not para.startswith('“'):
             out.append(para[:30])
-    if re.search(r'turn (?:open|do|commit)|campaign\.py|事件号|存档', text):
-        out.append('工具/存档字样')
+    if re.search(r'turn (?:open|do|commit)|campaign\.py|事件号|存档|第\s*\d+\s*天|\bday\s*\d+', text, re.I):
+        out.append('工具/存档/天数编号字样')
     return out
 
 

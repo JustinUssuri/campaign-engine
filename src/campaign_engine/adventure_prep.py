@@ -11,14 +11,9 @@ from .store import ROOT, cached, read_events, read_text
 
 DRAWS = ROOT / 'gm' / 'prep' / 'side-quest-draws.yaml'
 PLAY_TYPES = ('寻回或交付', '调查或追查', '探索', '交涉或调停', '排险')
-SCALES = ('small', 'full', 'full', 'full', 'full', 'high')
-REWARDS = {
-    '寻回或交付': {1: 'commission'},
-    '调查或追查': {2: 'carried', 3: 'hoard'},
-    '探索': {face: 'hoard' for face in range(1, 5)},
-    '交涉或调停': {1: 'commission'},
-    '排险': {2: 'carried', 4: 'hoard'},
-}
+CR_BANDS = ('1-2',) * 4 + ('3-5',) * 3 + ('6-8',) * 2 + ('9-12+',)
+SPREADS = (0, 0, 0, 1, 1, 2)
+CHANNELS = ('公共聚点', '公共聚点', '同场办事', '熟人牵线', '沿路线索', '余波新物')
 
 
 def configuration():
@@ -158,6 +153,8 @@ def record_cycle(state, st, eid, ops):
 
 def side_quest_config():
     path = ROOT / 'world' / 'setting-prep.yaml'
+    if not path.exists():
+        return None
 
     def load():
         config = (yaml.safe_load(read_text(path)) or {}).get('side_quests')
@@ -176,6 +173,16 @@ def side_quest_config():
         return config
 
     return cached(('side-quests-config', str(path)), [path], load)
+
+
+def rumor_hubs():
+    config = side_quest_config() or {}
+    return frozenset(config.get('rumor_hubs') or ())
+
+
+def neighbor_hubs(loc):
+    config = side_quest_config() or {}
+    return tuple((config.get('neighbor_hubs') or {}).get(loc) or ())
 
 
 def capacity(loc, index, config):
@@ -210,16 +217,27 @@ def roll(key, purpose, sides):
 
 def recipe(key):
     type_face = roll(key, 'type', len(PLAY_TYPES))
-    scale_face = roll(key, 'scale', len(SCALES))
-    reward_face = roll(key, 'reward', 6)
+    cr_face = roll(key, 'cr', len(CR_BANDS))
+    spread_face = roll(key, 'spread', len(SPREADS))
+    channel_face = roll(key, 'channel', len(CHANNELS))
     play_type = PLAY_TYPES[type_face - 1]
-    return {'type': play_type, 'scale': SCALES[scale_face - 1], 'reward': REWARDS[play_type].get(reward_face),
-            'dice': {'type': type_face, 'scale': scale_face, 'reward': reward_face}}
+    return {
+        'type': play_type,
+        'cr_band': CR_BANDS[cr_face - 1],
+        'spread': SPREADS[spread_face - 1],
+        'channel': CHANNELS[channel_face - 1],
+        'dice': {'type': type_face, 'cr': cr_face, 'spread': spread_face, 'channel': channel_face},
+    }
 
 
 def recipe_text(draw):
-    return (f'类型 {draw["type"]}，体量 {draw["scale"]}，额外实物 {draw.get("reward") or "无"}'
-            f'（骰 {"/".join(str(draw["dice"][name]) for name in ("type", "scale", "reward"))}）')
+    bits = [f'类型 {draw["type"]}', f'威胁档位 CR {draw["cr_band"]}']
+    if 'spread' in draw:
+        bits.append(f'跨城路标 {draw["spread"]} 城')
+    if draw.get('channel'):
+        bits.append(f'主入口渠道 {draw["channel"]}')
+    order = [name for name in ('type', 'cr', 'spread', 'channel') if name in draw['dice']]
+    return '，'.join(bits) + f'（骰 {"/".join(str(draw["dice"][name]) for name in order)}）'
 
 
 def owned_receipt():
@@ -369,6 +387,8 @@ def acquaintances(state, period, event, files):
 
 
 def check_acquaintances(state, period, config, recorded, event, files):
+    if not config.get('acquaintance_chance'):
+        return
     key = draw_key(period[0])
     if key in recorded or not contact.ground_location(state):
         return
@@ -431,7 +451,9 @@ def tenday_tasks():
         if draw['status'] != 'hit' or draw.get('quest'):
             continue
         if draw['source'] == 'location':
-            brief = (f'为 {draw["target"]} 备一件{draw["type"]}支线，按当地设定设计可行动的本地入口。'
+            brief = (f'为 {draw["target"]} 备一件{draw["type"]}支线，按当地生态与势力设计可行动的本地入口；'
+                     '需要魔物、盗匪或险地时直接从 FR 资料、gm/prep/materials.yaml、xanathar.txt 地形表与 '
+                     'rules/srd/、rules/ext/ 选材并用 agenda site set 落地，不必受限于底卡已写的商贩。'
                      f'用 agenda quest set 登记 side Q，source 写 location，home 写 {draw["target"]}。')
         else:
             brief = (f'熟人 {draw["speaker"]} 能在 {draw["place"]} 当面找到{pov_name()}。按其动机备事，'
@@ -439,9 +461,17 @@ def tenday_tasks():
                      f'新任务的 source 写 acquaintance，contact 写 {draw["speaker"]}。')
         if draw.get('generation_version') == 2:
             if 'dice' in draw:
-                brief += f' 固定结果：{recipe_text(draw)}。先登记草稿，再备场景和实物。'
+                spread_hint = ''
+                if draw.get('spread'):
+                    hubs = '、'.join(neighbor_hubs(draw['target'])) or '相邻商路枢纽'
+                    spread_hint = (f' 若涉城外地标、跨城商海或 CR 6+，可另在 {draw["spread"]} 个相邻枢纽（候选：{hubs}）'
+                                   '加挂跨城风声路标（不占邻城名额）。')
+                brief += (f' 固定结果：{recipe_text(draw)}。按对应主入口渠道切入（不千篇一律落回酒馆/公告板），'
+                          f'按当地真实局势与雇主实际财力准备（不迎合队伍等级），{spread_hint}'
+                          '全结局须 xp_cr >= 1；探索或带宝藏标签之敌须先 agenda site hoard 备宝堆，'
+                          '备齐场景和实物后直接用 agenda quest set 登记。')
             else:
-                brief += ' 若准备新 Q，先 agenda quest draw Q-… 固定类型、体量和实物。引见旧 Q 时直接修订入口。'
+                brief += ' 若准备新 Q，先 agenda quest draw Q-… 固定类型与威胁档位。引见旧 Q 时直接修订入口。'
         text = (f'{draw["tenday"]} 支线备戏：先读 docs/agents/adventure-prep.md。{brief}'
                 '发布前备齐起因、第一步、实际交付和收尾。本旬已掷骰；确无合适内容，'
                 f'用 task done {key} --why 写清缘由留空。')
@@ -480,8 +510,8 @@ def delivery_outputs(state, quest, previous):
                     quest['entries'].get(eid) != entry for eid, entry in previous['entries'].items()):
                 raise SystemExit('引见须保留原有入口，只增本次实际递话的入口')
         if previous is None:
-            if draw.get('draft') != quest['id'] or not quest_defs.drafted(quest):
-                raise SystemExit('先按本次固定抽签备好 agenda quest draft 的草稿，再正式登记')
+            if draw.get('source') == 'acquaintance' and draw.get('draft') != quest['id']:
+                raise SystemExit('先 agenda quest draw Q-… 选择准备熟人自己的新 Q')
             quest_defs.validate_draw(quest, draw)
     if draw['source'] == 'location':
         loc = draw['target']

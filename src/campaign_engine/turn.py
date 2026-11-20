@@ -175,6 +175,14 @@ def pc_line(state):
     if 'sorcerous_restoration_available' in r:
         parts.append(f"术法回复{'可用' if r.get('sorcerous_restoration_available') else '已用'}")
     parts.append(f"上次长休结束 {clock_at(state, last)}")
+    if ex := p.get('exhaustion'):
+        parts.append(f"力竭 {ex} 级")
+    nu = p.get('nutrition')
+    if isinstance(nu, dict):
+        diet = f"今日饮食 {nu.get('eaten_lb', 0):g}/{nu.get('need_lb', 0):g} 磅"
+        if nu.get('hunger_days'):
+            diet += f"（连续未吃 {nu['hunger_days']}/5 天）"
+        parts.append(diet)
     if I.kit_line(state):
         parts.append(I.kit_line(state))
     if I.worn(state):
@@ -246,6 +254,11 @@ def declare_lines(state, d, ents):
         elif nid and ents[nid]['kind'] == 'quest':
             q = Q.get(state, nid) or Q.archived(state, nid)
             extra = Q.public_view(q) if q else ''
+        elif not rows and nid and ents[nid]['kind'] == 'loc':
+            parent = places().get(nid)
+            p_label = f"{ents[parent]['names'][0]}({parent})" if parent and parent in ents else (parent or '未设上级')
+            aliases = '、'.join(ents[nid].get('names') or [])
+            extra = f'已登记地点 {nid}（别名：{aliases}；上级：{p_label}）'
         L_.append(f'【查】{t}：' + ' ／ '.join([x for x in [extra] if x] + rows) if (rows or extra)
                   else f'【查】{t}：设定里没有（官方设定先查 reference，再写进 world/）')
     for r in d.get('route') or []:
@@ -426,6 +439,121 @@ def hand_gate(state, st, ops):
             f'交人 lend|give … --to 谁，一直拿着 hold … --why …']
 
 
+def _unopened_adventure_sites(state, st, ops):
+    if not any(o.get('op') == 'move' for o in ops or ()) or not WQ.SITES.exists():
+        return []
+    from . import contact
+    loc0 = contact.ground_location(state)
+    loc1 = contact.ground_location(st)
+    if not loc1:
+        return []
+    before = set(ancestors(loc0)) if loc0 else set()
+    seen = WQ.sites_seen()
+    out = []
+    for sid in ancestors(loc1):
+        if sid in before or sid in seen:
+            continue
+        p = WQ.SITES / f'{sid}.yaml'
+        if not p.exists():
+            continue
+        card = WQ.load(p)
+        if isinstance(card, dict) and isinstance(card.get('区'), list) and card['区']:
+            out.append(sid)
+    return out
+
+
+def _missed_rumor_heard(state, st, t, a, ents):
+    if not a.narration or not WQ.on():
+        return []
+    from . import contact
+    raw_heard = (t.get('text') or {}).get('heard')
+    told = {raw_heard} if isinstance(raw_heard, str) else set(raw_heard or ())
+    face = {nid for nid, rem in G.reactors(a.ruling or '', ents).items() if not rem}
+    rumors = WQ.load(WQ.RUMORS)
+    hits = []
+    for rid, row in rumors.items():
+        if rid in told or row.get('听过'):
+            continue
+        if not (row.get('短冒险') or row.get('支线任务') or row.get('主动来找')):
+            continue
+        keys = [k for k in dict.fromkeys(row.get('关键词') or []) if k]
+        if len(keys) < 2:
+            continue
+        if row.get('主动来找'):
+            if row['主动来找'] not in face:
+                continue
+            if not any(WQ.active_contact_at(s, row) for s in (state, st)):
+                continue
+        else:
+            places_list = WQ.rumor_spots(row)
+            if not any((loc := contact.ground_location(s)) and WQ.rumor_live(s, row)
+                       and any(WQ.within(loc, p) for p in places_list) for s in (state, st)):
+                continue
+        matched = [k for k in keys if k in a.narration]
+        if len(matched) >= min(2, len(keys)):
+            hits.append(f'正文写到了未标记的传闻 {rid}（命中：{"、".join(matched[:3])}），请在载荷补 heard: [{rid}]')
+    return hits
+
+
+def _quest_lifecycle_issues(state, t, a, ents):
+    if not a.narration:
+        return []
+    from .quest_defs import definitions
+    defs = definitions()
+    if not defs:
+        return []
+    out = []
+    ops = t.get('ops') or []
+    sched_adds = [o for o in ops if o.get('op') == 'schedule' and o.get('action') == 'add']
+    if sched_adds:
+        accepted = {o.get('id') for o in ops if o.get('op') == 'quest' and o.get('action') == 'accept'}
+        candidates = {q['id']: (q['title'], defs.get(q['id']) or {})
+                      for q in state.get('quests') or []
+                      if Q.structured(q) and q.get('status') == 'open' and q['id'] not in accepted}
+        raw_heard = (t.get('text') or {}).get('heard')
+        told = {raw_heard} if isinstance(raw_heard, str) else set(raw_heard or ())
+        if told and WQ.on():
+            rumors = WQ.load(WQ.RUMORS)
+            for rid in told:
+                qid = (rumors.get(rid) or {}).get('支线任务')
+                if qid and qid not in candidates and qid not in accepted and qid in defs and not Q.archived(state, qid):
+                    qrow = Q.get(state, qid)
+                    if qrow is None or qrow.get('status') == 'open':
+                        candidates[qid] = (defs[qid]['title'], defs[qid])
+        for qid, (title, defn) in candidates.items():
+            giver = (defn.get('commission') or {}).get('giver')
+            site_names = [n for s in defn.get('sites') or () for n in ((ents.get(s) or {}).get('names') or [])[:1] if len(n) >= 2]
+            for o in sched_adds:
+                raw_who = o.get('who')
+                who_tokens = re.split(r'[,，、]', raw_who) if isinstance(raw_who, str) else (raw_who or ())
+                who = {resolve(str(w).strip(), ents) for w in who_tokens if str(w).strip()}
+                what = str(o.get('what') or '')
+                if (giver and giver in who) or title in what or any(sn in what for sn in site_names):
+                    out.append(f'已为任务 {qid}「{title}」登记安排却尚未接单，请补动作 quest accept {qid}')
+                    break
+    sched_dones = [o for o in ops if o.get('op') == 'schedule' and o.get('action') == 'done']
+    if sched_dones and any(o.get('op') in ('pay', 'give') for o in ops):
+        resolved = {o.get('id') for o in ops if o.get('op') == 'quest' and o.get('action') == 'resolve'}
+        face = {nid for nid, rem in G.reactors(a.ruling or '', ents).items() if not rem}
+        sched_map = state.get('schedule') or {}
+        for q in state.get('quests') or []:
+            if not Q.structured(q) or q.get('status') != 'active' or q['id'] in resolved:
+                continue
+            defn = defs.get(q['id']) or {}
+            giver = (defn.get('commission') or {}).get('giver')
+            if not (giver and giver in a.present and giver in face):
+                continue
+            site_names = [n for s in defn.get('sites') or () for n in ((ents.get(s) or {}).get('names') or [])[:1] if len(n) >= 2]
+            for o in sched_dones:
+                row = sched_map.get(o.get('id')) or {}
+                what = str(row.get('what') or '')
+                if giver in (row.get('who') or []) or q['title'] in what or any(sn in what for sn in site_names):
+                    out.append(f'委托人已在场结清相关安排，但任务 {q["id"]}「{q["title"]}」尚未结项；'
+                               f'若委托已完成请补足达成事实与 quest resolve {q["id"]} --outcome …')
+                    break
+    return out
+
+
 def preflight_do(state, t, st, ctx, info, per):
     """turn do 之后就跑一遍检查（不含正文）：动作上的问题当场改，不等 commit 被拒。"""
     t['_per'] = per
@@ -434,6 +562,20 @@ def preflight_do(state, t, st, ctx, info, per):
     finally:
         t.pop('_per', None)
     lines = res.lines(text_checks=False)
+    ents = ctx.ents or entities()
+    for sid in _unopened_adventure_sites(state, st, t['ops']):
+        sname = ((ents.get(sid) or {}).get('names') or [sid])[0]
+        lines.append(f'⚠ 已进入地点钥匙 {sname}（{sid}）：写正文前须先运行 agenda here 翻开现场格局与NPC')
+    pid = pov_id(st)
+    pc_st = (st.get('characters') or {}).get(pid) or {}
+    if pc_st.get('current_form') == 'dragon':
+        if any((o['op'] == 'flight' and o.get('action') in ('start', 'cruise'))
+               or (o['op'] == 'advance' and o.get('as') == '赶路') for o in t['ops']):
+            lines.append('⚠ 当前为红铜龙真身（40 mph），勿擅自替玩家变形；长途隐蔽飞行前须由玩家决定是否先 shape 翼龙（30 mph）')
+        elif (st['scene'].get('location_id') != pc_st.get('home_loc')
+              and not I.wild(st['scene'].get('location_id'))
+              and any(o['op'] in ('move', 'via', 'enter') for o in t['ops'])):
+            lines.append('⚠ 当前为红铜龙真身，进入聚落或见非知情者前请由玩家决定是否变形（勿擅自代切）')
     blocked = any(line.startswith('✗') for line in lines)
     return (['预检（commit 会拦，先改）：'] if blocked else ['预检：动作这边 commit 不会拦']) + lines
 
@@ -451,9 +593,28 @@ HANDLERS = {
     'consign': I.consign, 'new-item': I.new_item, 'drop-item': I.drop_item, 'edit-item': I.edit_item, 'kit': I.kit, 'hold': I.hold,
     'fed': I.fed, 'attune': I.attune,
     'enter': S.enter, 'leave': S.leave, 'move': S.move, 'via': S.via, 'schedule': SC.schedule_op,
-    'price': PR.price_op, 'loot': TR.loot, 'identify': TR.identify, 'age': AG.age_op, 'control': CT.control_op, 'quest': None, 'xp': X.xp_op, 'set': None, 'unset': None, 'replace': None, 'replace-in': None,
+    'price': PR.price_op, 'loot': TR.loot, 'identify': TR.identify, 'age': AG.age_op, 'control': CT.control_op, 'habit': None, 'quest': None, 'xp': X.xp_op, 'set': None, 'unset': None, 'replace': None, 'replace-in': None,
     **C.HANDLERS,
 }
+
+def habit_op(state, op, ctx):
+    """habit add ID --when 条件 --do 默认做法 | habit del ID：登记或移除玩家交代的简化习惯。"""
+    habits = state.setdefault('habits', {})
+    hid = op['id'].strip()
+    if op['action'] == 'add':
+        if not (op.get('when') or '').strip() or not (op.get('do') or '').strip():
+            raise SystemExit('habit add ID --when 条件 --do 默认做法')
+        habits[hid] = {'when': op['when'].strip(), 'do': op['do'].strip()}
+        return [f'习惯 {hid}：{habits[hid]["when"]}→{habits[hid]["do"]}']
+    if hid not in habits:
+        raise SystemExit(f'没有习惯「{hid}」')
+    habits.pop(hid)
+    if not habits:
+        state.pop('habits', None)
+    return [f'移除习惯 {hid}']
+
+
+HANDLERS['habit'] = habit_op
 
 
 def op_parser():
@@ -614,11 +775,17 @@ def op_parser():
     a = sub.add_parser('hold')
     a.add_argument('item')
     a.add_argument('--why', required=True)
-    a = sub.add_parser('fed')  # 野外这一天别人管了饭、吃了别的：不扣干粮（2026-10-26）
+    a = sub.add_parser('fed')
     a.add_argument('--by')
     a.add_argument('--with', dest='with_')
     a.add_argument('--qty')
+    a.add_argument('--lb', type=float)
     a.add_argument('--day', type=int)
+    a = sub.add_parser('habit')
+    a.add_argument('action', choices=['add', 'del'])
+    a.add_argument('id')
+    a.add_argument('--when')
+    a.add_argument('--do', dest='do_')
     a = sub.add_parser('attune')  # 同调魔法物品（SRD：短休里，最多三件）
     a.add_argument('item')
     a.add_argument('--end', action='store_true')
@@ -953,11 +1120,20 @@ def wild_nights(st, op, ctx, t0, t1):
     pid = pov_id(st)
     for day in range(d0, d1):
         if (contact.cruise(st) or I.wild(here)) and day not in charged and day not in (st['characters'][pid].get('rations_fed_days') or []):
-            eaters = op['eaters'] if op.get('eaters') is not None else I.party_ration_need(st, day)
-            lines, fed = I.eat_rations(st, eaters, ctx, day, why='在野外')
-            out += lines
-            if fed:
-                charged.add(day)
+            if I.nutrition_enabled(st):
+                npc_eaters = I.num(sum(I.ration_need(st, w) for w in (st['scene'].get('present_entity_ids') or []) if w.startswith('npc-')))
+                eaters = op['eaters'] if op.get('eaters') is not None else npc_eaters
+                if eaters > 0:
+                    lines, fed = I.eat_rations(st, eaters, ctx, day, why='在野外')
+                    out += lines
+                    if fed:
+                        charged.add(day)
+            else:
+                eaters = op['eaters'] if op.get('eaters') is not None else I.party_ration_need(st, day)
+                lines, fed = I.eat_rations(st, eaters, ctx, day, why='在野外')
+                out += lines
+                if fed:
+                    charged.add(day)
         out += I.feed_animals(st, ctx, day, travelling=op.get('as') == '赶路',
                               grass_override='无' if op.get('no_grazing') else None)
     return out
@@ -1024,11 +1200,25 @@ def advance_shared(st, op, ctx, state0, ops):
         pid = pov_id(st)
         for day in range(split_clock(st, t0)[0], split_clock(st, food_end)[0] + 1):
             if day not in charged and day not in (st['characters'][pid].get('rations_fed_days') or []):
-                eaters = op['eaters'] if op.get('eaters') is not None else I.party_ration_need(st, day)
-                lines, fed = I.eat_rations(st, eaters, ctx, day)
-                out += lines
-                if fed:
-                    charged.add(day)
+                if I.nutrition_enabled(st):
+                    npc_eaters = I.num(sum(I.ration_need(st, w) for w in (st['scene'].get('present_entity_ids') or []) if w.startswith('npc-')))
+                    eaters = op['eaters'] if op.get('eaters') is not None else npc_eaters
+                    if eaters > 0:
+                        lines, fed = I.eat_rations(st, eaters, ctx, day)
+                        out += lines
+                        if fed:
+                            charged.add(day)
+                else:
+                    eaters = op['eaters'] if op.get('eaters') is not None else I.party_ration_need(st, day)
+                    lines, fed = I.eat_rations(st, eaters, ctx, day)
+                    out += lines
+                    if fed:
+                        charged.add(day)
+    if I.nutrition_enabled(st):
+        from . import contact
+        slices = st.get('_turn', {}).pop('last_advance_slices', [])
+        wild_or_travel = bool(op.get('as') == '赶路' or I.wild(st['scene'].get('location_id')) or contact.cruise(st))
+        out += I.advance_nutrition(st, slices, op, ctx, wild_or_travel=wild_or_travel)
     active_journey = st.get('journey', {}).get('status') in ('进行', '暂停')
     if not op.get('journey_context') and not active_journey:
         out += wild_nights(st, op, ctx, t0, t1)
@@ -1233,7 +1423,8 @@ def do(state, words):
     ents = ctx.ents or entities()
     present_names = '、'.join(((ents.get(x) or {}).get('names') or [x])[0]
                              for x in st['scene'].get('present_entity_ids') or [])
-    receipt = f"【Phase A 回执】{clock(st)}｜{st['scene'].get('location_id')}｜在场：{present_names or ('仅' + pov_name(st, ents))}"
+    w = f'（{WE.observe(st)}）' if WE.enabled(st) else ''
+    receipt = f"【Phase A 回执】{clock(st)}{w}｜{st['scene'].get('location_id')}｜在场：{present_names or ('仅' + pov_name(st, ents))}"
     lines = [receipt] + [f'#{n0 + i + 1} {op["op"]}：' + ('；'.join(front(per[n0 + i])) or '（无变化）')
                          for i, op in enumerate(new)]
     lines += backstage_lines(ctx, st)
@@ -1328,7 +1519,17 @@ def gates(state, t, st, ctx, info):
     extra += [('hand', x) for x in hand_gate(state, st, t['ops'])]
     if issue := audience_split_issue(state, t['ops'], a.ruling, ents):
         extra.append(('audience', issue))
-    if a.narration:  # 正文在发给玩家之前查：仅保留幕后泄密、场外话、永久禁用套话硬拦
+    if a.narration:  # 正文在发给玩家之前查：仅保留幕后泄密、场外话、永久禁用套话与任务/地点闭环硬拦
+        for sid in _unopened_adventure_sites(state, st, t['ops']):
+            sname = ((ents.get(sid) or {}).get('names') or [sid])[0]
+            extra.append(('site-here', f'刚进入地点钥匙 {sname}（{sid}）且本会话尚未翻开：先运行 agenda here 查看现场格局与NPC，再写正文提交'))
+        for msg in _missed_rumor_heard(state, st, t, a, ents):
+            extra.append(('rumor-heard', msg))
+        for msg in _quest_lifecycle_issues(state, t, a, ents):
+            extra.append(('quest-lifecycle', msg))
+        if not t['ops'] and (a.player or '').lstrip().startswith(('（', '(')) and re.search(
+                r'场外|规则确认|未推时间|无.*状态变化', a.ruling or ''):
+            extra.append(('meta-talk', '场外规则问答不写事件、不推进时间：请直接回复玩家并执行 turn abort'))
         leak = backstage_leak(ctx.backstage, a.ruling or '', a.narration)
         if leak:
             extra.append(('backstage', f'正文写了{pname}看不到的幕后结算：' + '、'.join(leak) + '（有人告诉才写，先写进裁决）'))
@@ -1763,11 +1964,6 @@ def narrate(state, a):
     text = WAIT.sub('', text)  # 回合中途回过“（稍等）”的，不进正文（E1531）
     items = pending_items(p) if p is not None else []
     if p is not None and p.get('canonical'):
-        expected = p['expect']
-        if text.strip() != expected:
-            if hook.get('stop_hook_active'):
-                return None  # 保留交付回执，可随时用 reply game 取回。
-            retry_reply(expected)
         pending_path().unlink()
         hint = rotate_hint(hook, last_event(state), state)
         if hint:

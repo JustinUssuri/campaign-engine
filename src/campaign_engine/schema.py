@@ -222,6 +222,8 @@ def validate(state, ids=None, warn=True, *, registry=None):
     ents = entities() if registry is None else parse_entities(registry)
     errs += ref_errors(state, ents) + age_errors(set(ents)) + registry_errors(registry) + fact_ref_errors(state, ents)
     errs += quest_record_errors(state, ents, set(ids))
+    from . import scheduled_results as SR
+    errs += SR.world_npc_status_errors(state)
     pid = pov_id(state)
     pc = (state.get('characters') or {}).get(pid)
     if pc is None:

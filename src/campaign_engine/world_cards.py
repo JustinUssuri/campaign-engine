@@ -300,12 +300,18 @@ def active_contact_lines(state, ents):
 def rumor_lines(state, loc, skip=None):
     if not loc:
         return []
+    from . import adventure_prep, opportunities, quest_defs
     from .encounters import quest_rumor_allowed
     now = now_of(state)
     rumors = _a('load', load)(_a('RUMORS', RUMORS))
     hubs = {p for rid, row in rumors.items() if not row.get('主动来找') and quest_rumor_allowed(state, rid, row)
             for p in rumor_spots(row) if city(p) != p}
-    adventures, ordinary = [], []
+    for group in opportunities.catalog().values():
+        hubs.update(p for p in (*group['at'], *(group.get('read_at') or ())) if city(p) != p)
+    hubs.update(p for p in adventure_prep.rumor_hubs() if city(p) != p)
+    defs = quest_defs.definitions()
+    here_city = city(loc)
+    adventures, signposts, ordinary = [], [], []
     for rid, row in rumors.items():
         places = rumor_spots(row)
         exact = loc in places
@@ -318,14 +324,24 @@ def rumor_lines(state, loc, skip=None):
         adventure = bool(row.get('短冒险') or row.get('支线任务'))
         if row.get('短冒险') and not rumor_site_ready(row):
             continue
+        qid = row.get('支线任务')
+        target_city = ((defs.get(qid) or {}) if qid else {}).get('home') or row.get('路标')
+        is_signpost = bool(adventure and target_city and here_city != city(target_city))
         who = f"（{row['谁在说']}）" if row.get('谁在说') else ''
-        line = (f"【短冒险入口】{row['原话']}{who}（传闻；场面合适时演给玩家，实际递出才写 heard: [{rid}]；由她决定是否跟进）"
-                if adventure else f"【这里在传】{row['原话']}{who}（只是传闻，真假不知）")
+        if is_signpost:
+            line = f"【远方路标】{row['原话']}{who}（跨城风声；场面合适时演给玩家，实际递出才写 heard: [{rid}]；由她决定是否动身前往）"
+        elif adventure:
+            line = f"【短冒险入口】{row['原话']}{who}（传闻；场面合适时演给玩家，实际递出才写 heard: [{rid}]；由她决定是否跟进）"
+        else:
+            line = f"【这里在传】{row['原话']}{who}（只是传闻，真假不知）"
         if skip is None or not skip(line):
-            (adventures if adventure else ordinary).append(((not exact, start), line))
+            bucket = signposts if is_signpost else adventures if adventure else ordinary
+            bucket.append(((not exact, start), line))
+    far = [line for _p, line in sorted(signposts, key=lambda c: c[0])][:2]
     if adventures:
-        return [line for _priority, line in sorted(adventures, key=lambda c: c[0])]
-    return [min(ordinary, key=lambda c: c[0])[1]] if ordinary else []
+        return [line for _p, line in sorted(adventures, key=lambda c: c[0])] + far
+    local = [min(ordinary, key=lambda c: c[0])[1]] if ordinary else []
+    return local + far
 
 
 def set_secret(state, sid, text):
@@ -431,6 +447,16 @@ def set_site(state, loc, text):
         check_hoard(loc, cur['宝堆'], old)
     _src(cur, loc)
     _a('write', write)(site_path, cur)
+    places_dir = ROOT / 'world' / 'places'
+    pub = places_dir / f'{loc}.md'
+    if site_path.parent == W / 'sites' and places_dir.is_dir() and not pub.exists():
+        from .knowledge import places as parent_places
+        ents = _a('_ents', _ents)()
+        title = name(ents, loc)
+        pid = parent_places().get(loc)
+        plabel = name(ents, pid) if pid and pid in ents else (pid or '')
+        loc_meta = f'{loc}，属{plabel}' if plabel else loc
+        pub.write_text(f'# {title}（{loc}）\n\n- {title}（{loc_meta}）：{str(cur["概况"]).strip()}（内部格局与详况待实地探查）\n', encoding='utf-8')
     return '已登记'
 
 
@@ -558,10 +584,29 @@ def confess(state, nid):
     return '\n'.join(out)
 
 
+def sites_seen():
+    """本会话已经通过 agenda here 翻开过的地点钥匙 ID 集合。"""
+    from .session import own_path
+    try:
+        return set(json.loads(own_path('sites_seen.json').read_text(encoding='utf-8')))
+    except (OSError, ValueError):
+        return set()
+
+
+def mark_sites_seen(ids):
+    if not ids:
+        return
+    from .session import own_path
+    p = own_path('sites_seen.json')
+    p.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write(p, json.dumps(sorted(sites_seen() | set(ids)), ensure_ascii=False))
+
+
 def here(state):
     loc = contact.ground_location(state)
     sites = _a('SITES', SITES)
     hits = [p for p in sorted(sites.glob('loc-*.yaml')) if _a('within', within)(loc, p.stem)] if sites.exists() else []
     if not hits:
         raise SystemExit('她现在不在任何地点钥匙里（遗迹、地洞、要塞这类，到了才翻开）')
+    mark_sites_seen([p.stem for p in hits])
     return '\n\n'.join(f'【{p.stem}】\n' + read_text(p).strip() for p in hits)

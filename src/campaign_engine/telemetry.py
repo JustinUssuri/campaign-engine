@@ -2,7 +2,8 @@
 from datetime import datetime, timezone
 
 from .transcripts import (metadata, objects, is_subagent, codex_metric_files,
-                          codex_metric_records, committed_events, duration_seconds, text_content)
+                          codex_metric_records, antigravity_metric_records, committed_events,
+                          duration_seconds, text_content)
 
 
 def seconds(stamp):
@@ -288,3 +289,41 @@ def claude_waits(paths):
                     intervals.append((pending.pop(block['tool_use_id']), seconds(obj.get('timestamp'))))
         finish()
     return runs
+
+
+def antigravity_turn_metrics(path, now=None):
+    """Metadata-only per-turn metrics for Antigravity main sessions."""
+    now = datetime.now(timezone.utc).timestamp() if now is None else now
+    rows, current, session = [], None, str(path)
+    for kind, stamp, p in antigravity_metric_records(path):
+        if kind == 'meta':
+            session = p.get('id') or session
+            continue
+        if kind == 'user':
+            current = {
+                't': _stamp_text(stamp), 'session_id': session, 'turn_id': None, 'host': 'Antigravity',
+                'ctx': None, 'events': [], 'status': 'unfinished', 'duration_s': None, 'elapsed_s': None,
+                'outer_calls': 0, 'internal_commands': None, 'internal_duration_s': None,
+                'internal_duration_known': 0, 'internal_duration_observed_s': 0, 'notifications': None,
+                'explicit_wait_s': 0.0, 'agent_wait_s': 0.0, 'cell_wait_s': 0.0,
+                'explicit_wait_observed_s': 0.0, 'wait_calls': 0, 'unattributed_s': None,
+                'source': {'outer': 'tool_calls', 'internal': None, 'notifications': None},
+            }
+            rows.append(current)
+            continue
+        if current is None:
+            continue
+        if kind == 'outer':
+            current['outer_calls'] += 1
+        elif kind == 'result':
+            current['events'] = list(dict.fromkeys(current['events'] + (p.get('events') or [])))
+        elif kind == 'final':
+            current['status'] = 'completed'
+            a, b = seconds(current['t']), seconds(stamp)
+            if a is not None and b is not None and b >= a:
+                current['duration_s'] = b - a
+    for r in rows:
+        if r['status'] == 'unfinished':
+            start = seconds(r['t'])
+            r['elapsed_s'] = now - start if start is not None and now >= start else None
+    return rows

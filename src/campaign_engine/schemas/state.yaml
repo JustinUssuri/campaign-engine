@@ -33,6 +33,9 @@ x-engine-owned:
   /characters/pc-001/last_long_rest: turn do rest long
   /characters/pc-001/rest_carry: turn do advance（睡、出神的末段，下回合接着算长休）
   /characters/pc-001/control: turn do control set / where / end
+  /characters/pc-001/exhaustion: turn do advance / rest long
+  /characters/pc-001/nutrition: turn do advance / fed / buy
+  /habits: turn do habit add / del
   /characters/pc-001/xp: turn do quest resolve / fight end / xp give / xp take
   /characters/*/xp: turn do quest resolve --with / fight end / xp give / xp take / xp train / advance（学徒每天 +2.5）
   /characters/*/hp_current: turn do attack / damage / heal（战斗里记，fight end 写回）/ rest long 回满
@@ -364,6 +367,18 @@ properties:
                   before: {type: integer}          # 之前几段在一英里外累计的分钟
                   since: {type: [integer, 'null']} # 这一段从哪一刻起（不在远就是 null）
                   saves: {type: integer}           # 已经掷过几次
+          exhaustion: {type: integer, minimum: 0, maximum: 6}
+          nutrition:
+            type: object
+            additionalProperties: false
+            required: [day, need_lb, eaten_lb, hunger_days, starvation_exhaustion]
+            properties:
+              day: {type: integer, minimum: 1}
+              need_lb: {type: number, minimum: 0}
+              eaten_lb: {type: number, minimum: 0}
+              hunger_days: {type: integer, minimum: 0}
+              starvation_exhaustion: {type: integer, minimum: 0, maximum: 6}
+              fed_by: {type: string}
     additionalProperties:   # 队员：职业卡队友（雷蒙德，2026-10-16 场外）、学徒档队友（xp join，2026-10-18）；经验均分
       type: object
       properties:
@@ -436,6 +451,15 @@ properties:
   schedule:
     type: object
     additionalProperties: {$ref: '#/$defs/schedule_entry'}
+  habits:
+    type: object
+    additionalProperties:
+      type: object
+      additionalProperties: false
+      required: [when, do]
+      properties:
+        when: {type: string, minLength: 1}
+        do: {type: string, minLength: 1}
 
   ledger:
     type: object
@@ -606,7 +630,7 @@ $defs:
         then: {required: [accepted]}
         else: {not: {required: [accepted]}}
       - if: {properties: {status: {const: shelved}}}
-        then: {required: [first_seen, shelved], properties: {kind: {const: side}}}
+        then: {required: [shelved], properties: {kind: {const: side}}}
         else: {not: {required: [shelved]}}
       - if: {properties: {status: {const: resolved}}}
         then: {required: [resolved, outcome, summary, xp]}

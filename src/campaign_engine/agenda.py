@@ -20,7 +20,7 @@ from .world_cards import (  # noqa: F401
     named_items, need_registered, now_of, npc_answers, on, register_person, rel,
     rumor_lines, rumor_live, rumor_site_ready, rumor_spots, rumor_window,
     secret_ok, sees, set_answer, set_confess, set_people, set_rumor, set_secret,
-    set_site, when, within, world, write,
+    set_site, sites_seen, mark_sites_seen, when, within, world, write,
 )
 
 

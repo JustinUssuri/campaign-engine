@@ -164,10 +164,11 @@ def usage_turns(*, detailed=False):
     The second tuple entry is outer calls (None when the source lacks them),
     and the last entry contains successful event IDs, not commit intentions.
     """
-    from .telemetry import codex_turn_metrics, claude_turn_metrics
-    from .transcripts import codex_metric_files
+    from .telemetry import codex_turn_metrics, claude_turn_metrics, antigravity_turn_metrics
+    from .transcripts import codex_metric_files, antigravity_metric_files
     turns = [row for path in session_files() for row in claude_turn_metrics(path)]
     turns += [row for path in codex_metric_files(ROOT) for row in codex_turn_metrics(path)]
+    turns += [row for path in antigravity_metric_files(ROOT) for row in antigravity_turn_metrics(path)]
     turns.sort(key=lambda row: row['t'])
     return turns if detailed else [(r['t'], r['outer_calls'], r['ctx'], r['events']) for r in turns]
 
@@ -473,7 +474,8 @@ OPS_HELP = """turn do 的动作（写法；一次几个用单独的 / 隔开：t
         （不写 --price 按物价表算当地价 × 数量；写了跟表价不一样要 --why；重量、单位、种类从货品表的类型来）
         sell 物品 [--price … --why …] [--to 买家] [--retail|--export]（不写价＝表价 × 数量 × 整批折扣：贸易货 0.8，装备、毒药、稀有材料 0.5；--retail 零卖全价）
           （--export 外运批发不占本地需求，须写 --to 买家及 --why 已落实的外运依据；标记不代替成交交涉）
-        fed --by 谁 | fed --with 物品 [--qty N] [--day 333]（野外这一天别人管饭、吃了别的：不扣干粮；野外过夜自动扣干粮，牲口照那一带的草扣草料）
+        fed --by 谁 [--lb N] | fed --with 物品 [--qty N] [--lb N] [--day 333]（记用饭或进食磅数）
+        habit add ID --when 条件 --do 默认做法 | habit del ID（登记/移除玩家简化习惯）
         attune 物品 [--end]（同调魔法物品：本回合先 rest short；最多三件）
 实币    pay/buy/sell 可用 --coins "1gp 2sp" 指定等值实付；move-money 保留原币，pay --no-change 禁止找零
 兑换    exchange agree ID --account 账户 --with 对手 --at loc-… --give 100cp --receive 1gp --limit 100 [--period-days 10] --why 已定条款
@@ -619,6 +621,9 @@ def main(argv=None, *, before_run=None):
     mp.add_argument('--min', type=float)
     mp.add_argument('--alias', action='append')
     sub.add_parser('role').add_argument('name', nargs='?')
+    vc = sub.add_parser('vec', help='本地中文句向量+BM25 缓存管理（存在 ~/.cache/campaign-engine）')
+    vc.add_argument('action', choices=['status', 'sync'])
+    vc.add_argument('--rebuild', action='store_true')
     task = sub.add_parser('task')
     task.add_argument('action', choices=['list', 'claim', 'done', 'release', 'prepare', 'bind', 'verify', 'prepare-many', 'bind-many', 'verify-many'])
     task.add_argument('id', nargs='?')
@@ -918,13 +923,10 @@ def run(a):
             out = WQ.move_cmd(state, a.id, a.arg, a.at, a.by, a.how, a.spot)
         elif a.action == 'site' and a.id == 'hoard':
             from . import treasure as TR
-            out = TR.set_hoard(state, a.arg, a.owner, a.reroll, reward=a.reward)
-        elif a.action == 'quest' and a.id in ('draft', 'draw'):
+            out = TR.set_hoard(state, a.arg, a.owner, a.reroll, reward=a.reward, topic=a.topic)
+        elif a.action == 'quest' and a.id == 'draw':
             from . import quest_defs as QD
-            if a.id == 'draw':
-                out = QD.select_side_draw(state, a.arg, a.as_of)
-            else:
-                out = QD.draft_definition(state, a.arg, sys.stdin.read(), a.as_of)
+            out = QD.select_side_draw(state, a.arg, a.as_of)
         elif a.id != 'set' or not a.arg:
             raise SystemExit(f'agenda {a.action} set ID <<yaml（看现在的：agenda show {a.action} ID）')
         elif a.action == 'quest':
@@ -961,6 +963,19 @@ def run(a):
         out = PS.cmd(state, a.action, a.who, a.slot, a.why)
     elif c == 'role':
         out = SS.set_role(a.name) if a.name else f'本会话角色：{SS.role()}'
+    elif c == 'vec':
+        import time as _time
+        from . import vec as V
+        if a.action == 'status':
+            out = V.status(state)
+        else:
+            t0 = _time.perf_counter()
+            con = V.sync(state, create=True, rebuild=a.rebuild, require_model=True)
+            if con is not None:
+                con.close()
+            st = V.status(state)
+            st['elapsed_s'] = round(_time.perf_counter() - t0, 2)
+            out = st
     elif c == 'provision':
         raw = sys.stdin.read()
         try:  # 钩子：出任何错都放行，不挡玩家发话；草稿照开（只记原话），主持照样能提交
@@ -1052,7 +1067,7 @@ def writes(a):
     if c == 'label':
         return a.action == 'add'
     if c == 'agenda':
-        return a.action in ('mark', 'register', 'move') or a.id in ('set', 'hoard', 'draft', 'draw') or (a.action == 'relief' and a.id == 'review')
+        return a.action in ('mark', 'register', 'move') or a.id in ('set', 'hoard', 'draw') or (a.action == 'relief' and a.id == 'review')
     if c == 'relation':
         return a.action in ('add', 'done') or (a.action == 'review' and a.ok)
     if c == 'errata':

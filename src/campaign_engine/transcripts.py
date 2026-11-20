@@ -160,7 +160,7 @@ def committed_events(value, exit_code=None):
             decoded = None
         if decoded is not None and decoded != value:
             found += committed_events(decoded)
-        found += re.findall(r'(?:^|\n)OK (E\d{4,})[^\n]*｜git committed(?:\n|$)', value)
+        found += re.findall(r'(?:^|\r?\n)OK (E\d{4,})[^\r\n]*｜git committed(?:\r?\n|$)', value)
     return list(dict.fromkeys(found))
 
 
@@ -251,3 +251,75 @@ def codex_metric_files(root, home=None, include_subagents=False):
         if key not in seen:
             seen.add(key)
             yield path
+
+
+def _load_agy_steps(path):
+    """Read Antigravity transcript.jsonl and hydrate truncated content from transcript_full.jsonl."""
+    path = Path(path)
+    steps, need_full = [], set()
+    for obj in objects(path):
+        steps.append(obj)
+        if 'content' in (obj.get('truncated_fields') or ()) and obj.get('step_index') is not None:
+            need_full.add(obj['step_index'])
+    full_path = path.with_name('transcript_full.jsonl')
+    if need_full and full_path.is_file():
+        full_content = {}
+        for obj in objects(full_path):
+            if obj.get('step_index') in need_full and 'content' in obj:
+                full_content[obj['step_index']] = obj['content']
+        for obj in steps:
+            if obj.get('step_index') in full_content:
+                obj['content'] = full_content[obj['step_index']]
+    return steps
+
+
+def antigravity_metric_files(root, brain=None):
+    """Main Antigravity session transcripts belonging to this project (excluding subagents)."""
+    base = Path(brain) if brain is not None else Path.home() / '.gemini' / 'antigravity-cli' / 'brain'
+    if not base.is_dir():
+        return
+    root_text = str(Path(root).resolve())
+    for path in sorted(base.glob('*/.system_generated/logs/transcript.jsonl')):
+        steps = _load_agy_steps(path)
+        if not steps or steps[0].get('source') == 'SYSTEM':
+            continue
+        if not any(s.get('source') == 'USER_EXPLICIT' and s.get('type') == 'USER_INPUT' for s in steps):
+            continue
+        matched = False
+        for s in steps:
+            txt = str(s.get('content') or '')
+            if root_text in txt or 'tools/campaign.py' in txt:
+                matched = True
+                break
+            for tc in s.get('tool_calls') or ():
+                if isinstance(tc, dict):
+                    blob = json.dumps(tc, ensure_ascii=False)
+                    if root_text in blob or 'tools/campaign.py' in blob:
+                        matched = True
+                        break
+            if matched:
+                break
+        if matched:
+            yield path
+
+
+def antigravity_metric_records(path):
+    """Metadata-only Antigravity stream; prose and tool arguments never leave this reader."""
+    steps = _load_agy_steps(path)
+    yield 'meta', None, {'id': Path(path).parent.parent.parent.name, 'outer_source': True}
+    for step in steps:
+        stamp = step.get('created_at')
+        stype, source = step.get('type'), step.get('source')
+        if source == 'USER_EXPLICIT' and stype == 'USER_INPUT':
+            yield 'user', stamp, {}
+        elif stype == 'PLANNER_RESPONSE':
+            tcs = step.get('tool_calls') or []
+            if tcs:
+                for tc in tcs:
+                    yield 'outer', stamp, {'name': tc.get('name') if isinstance(tc, dict) else None}
+            else:
+                txt = str(step.get('content') or '').strip()
+                if txt and txt != '（稍等）' and step.get('status') == 'DONE':
+                    yield 'final', stamp, {}
+        elif stype == 'GENERIC':
+            yield 'result', stamp, {'events': committed_events(str(step.get('content') or ''))}

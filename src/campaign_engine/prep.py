@@ -15,7 +15,7 @@ import yaml
 
 from . import contact
 from .clock import tenday_of
-from .knowledge import entities, resolve, variants
+from .knowledge import entities, places, resolve, variants
 from .session import host, role, session_id, turn_path
 from .store import ROOT, atomic_write, cached, locked, read_events, read_text
 
@@ -84,10 +84,13 @@ def _check_template(target, data, use='reference'):
     if not isinstance(data, dict) or not data:
         raise SystemExit('setting set 须从标准输入交非空 YAML 映射')
     is_npc = str(target).startswith('npc-')
+    kind = (data.get('context') or {}).get('kind') if isinstance(data.get('context'), dict) else None
     if is_npc:
         required = ('身份', '性格', '来源')
     elif use == 'transit':
         required = ('身份', '地理与可达', '来源')
+    elif use in ('stop', 'explore') or kind in ('city', 'settlement', 'region'):
+        required = ('身份', '地理与可达', '抵达或现场', '周边生态与威胁', '来源')
     else:
         required = ('身份', '地理与可达', '抵达或现场', '来源')
     missing = [k for k in required if not isinstance(data.get(k), (str, list, dict)) or not str(data.get(k) or '').strip()]
@@ -202,10 +205,150 @@ def requests(state):
     return out
 
 
+def _world_map_pins():
+    p = ROOT / 'world' / 'map.yaml'
+    if not p.exists():
+        return {}
+    def build():
+        data = yaml.safe_load(read_text(p) or '{}') or {}
+        pins = ((data.get('region') or {}).get('pins') or {})
+        out = {}
+        for k, row in pins.items():
+            if isinstance(row, dict) and isinstance(row.get('at'), (list, tuple)) and len(row['at']) == 2:
+                at = [float(row['at'][0]), float(row['at'][1])]
+                out[k] = at
+                if row.get('loc'):
+                    out[row['loc']] = at
+        return out
+    return cached(('world-map-pins', str(p)), [p], build)
+
+
+def _lineage(target, places_map):
+    seen, chain, cur = set(), [], target
+    while cur and cur not in seen:
+        seen.add(cur)
+        chain.append(cur)
+        cur = places_map.get(cur)
+    return chain
+
+
+def _target_anchor(target, target_or_key, ents, places_map, setting_maps):
+    pins = _world_map_pins()
+    chain = _lineage(target, places_map)
+    for eid in chain:
+        if eid in pins:
+            return pins[eid]
+    queries = []
+    for eid in chain:
+        for nm in (ents.get(eid) or {}).get('names') or ():
+            if nm and (not nm.isascii() or len(nm) > 2):
+                queries.append(nm)
+    if target_or_key and not str(target_or_key).startswith(('loc-', 'npc-')):
+        queries.append(str(target_or_key))
+    for q in queries:
+        hits = setting_maps.search_candidates(q, limit=3)
+        if hits and _number_pair(hits[0].get('position')):
+            return [float(hits[0]['position'][0]), float(hits[0]['position'][1])]
+    return None
+
+
+def _number_pair(pos):
+    return isinstance(pos, (list, tuple)) and len(pos) == 2 and all(isinstance(n, (int, float)) for n in pos)
+
+
+def _map_candidates(target, target_or_key, ents, places_map):
+    from . import setting_maps
+    anchor = _target_anchor(target, target_or_key, ents, places_map, setting_maps)
+    if anchor:
+        hits = setting_maps.search_candidates(near=anchor, limit=12)
+        return anchor, hits
+    queries = list((ents.get(target) or {}).get('names') or ()) + ([target_or_key] if target_or_key else [])
+    for q in dict.fromkeys(queries):
+        if q and not str(q).startswith(('loc-', 'npc-')):
+            if hits := setting_maps.search_candidates(q, limit=5):
+                return None, hits
+    return None, []
+
+
+REGION_RULES = (
+    ('great-rift', ('loc-great-rift', 'loc-hammer-and-anvil', 'loc-kholtar', 'loc-underhome', 'loc-eartheart'),
+     lambda x, y: 3340 <= x <= 3620 and 2250 <= y <= 2550),
+    ('eastern-shaar', ('loc-eastern-shaar', 'loc-whitebank', 'loc-delzimmer', 'loc-hardcastle'),
+     lambda x, y: 3050 <= x <= 3880 and 2050 <= y <= 2650),
+    ('dambrath', ('loc-dambrath',),
+     lambda x, y: 3400 <= x <= 3950 and 2650 <= y <= 3185),
+    ('smoking-tymanther', ('loc-smoking-mountains', 'loc-djerad-thymar', 'loc-tymanther'),
+     lambda x, y: 3520 <= x <= 3780 and 1550 <= y <= 1920),
+    ('unther-uthangol', ('loc-unther', 'loc-uthangol-mountains', 'loc-tawnwell', 'loc-bandit-city', 'loc-northslope-supply-yard'),
+     lambda x, y: 3320 <= x <= 3820 and 1450 <= y <= 2150),
+    ('messemprar-alamber', ('loc-messemprar', 'loc-alamber-lowbank-exchange'),
+     lambda x, y: 3000 <= x <= 3850 and 1280 <= y <= 1550),
+    ('mulhorand-chessenta', ('loc-mulhorand',),
+     lambda x, y: (3780 <= x <= 4350 and 1350 <= y <= 2050) or (3000 <= x <= 3450 and 1280 <= y <= 1650)),
+    ('far-south', ('loc-halruaa', 'loc-luiren', 'loc-shining-lands'),
+     lambda x, y: (2200 <= x <= 3250 and 2450 <= y <= 3185) or (3850 <= x <= 4763 and 2050 <= y <= 3185)),
+)
+
+
+def _region_slugs(target, anchor, places_map):
+    chain = set(_lineage(target, places_map))
+    matched = []
+    for slug, seeds, box in REGION_RULES:
+        if chain & set(seeds) or (anchor and box(anchor[0], anchor[1])):
+            matched.append(slug)
+    return matched
+
+
+def _lore_refs(slugs):
+    lore_dir = ROOT / 'reference' / 'lore'
+    if not lore_dir.is_dir():
+        return []
+    lines = []
+    for slug in slugs:
+        p = lore_dir / f'{slug}.md'
+        if p.exists():
+            lines.append(f'reference/lore/{slug}.md（片区全面生态/地标/怪物/名人档案）')
+    readme = lore_dir / 'README.md'
+    if not lines and readme.exists():
+        lines.append('reference/lore/README.md（Shining South & Old Empires 区域素材总索引）')
+    return lines
+
+
+def _material_hints(slugs):
+    p = ROOT / 'gm' / 'prep' / 'materials.yaml'
+    if not p.exists():
+        return []
+    data = _read_yaml(p)
+    pool = []
+    for key in ('候选', '整书短冒险目录'):
+        rows = data.get(key)
+        if isinstance(rows, list):
+            pool.extend(r for r in rows if isinstance(r, dict))
+    out = []
+    slug_set = set(slugs)
+    scored = []
+    for r in pool:
+        status = str(r.get('状态') or '')
+        if any(bad in status for bad in ('放弃', '不选', '完整改编')):
+            continue
+        regions = set(r.get('适配片区') or [])
+        hit = bool(slug_set & regions) if slug_set and regions else False
+        scored.append((0 if hit else 1, r))
+    scored.sort(key=lambda pair: pair[0])
+    for _, r in scored[:6]:
+        title = r.get('作品') or r.get('title') or '?'
+        lvl = r.get('等级') or r.get('体量') or ''
+        hook = r.get('结构玩法') or r.get('玩法') or ''
+        loc_ref = r.get('篇章页') or r.get('出处') or ''
+        out.append(f'{title}（{lvl}｜{loc_ref}）：{hook[:72]}')
+    return out
+
+
 # ---------- Context-First 打包（给子代理或 prep context 命令） ----------
 def context_bundle(state, target_or_key):
-    """一次性打包：已有卡 + 近 20 条同现事件 + 勘误 + 相关日程/任务 + 地图候选。"""
+    """一次性打包：已有卡 + 近 20 条同现事件 + 勘误 + 相关日程/任务 + 地图候选 + 区域素材。"""
     ents = entities()
+    places_map = places()
     target = resolve_target(target_or_key) or target_or_key
     is_host = role() == '主持'
     parts = [f'【Context-First 上下文包】目标：{target}｜截至：{state.get("last_applied_event")}']
@@ -251,11 +394,25 @@ def context_bundle(state, target_or_key):
     if rel_sched or rel_quest:
         parts.append('【相关日程与任务】\n' + '\n'.join(rel_sched + rel_quest))
 
-    # 4. 地图邻近候选
-    from . import setting_maps
-    hits = setting_maps.search_candidates(target_or_key, limit=5)
+    # 4. 地图邻近候选与区域资料索引
+    anchor, hits = _map_candidates(target, target_or_key, ents, places_map)
     if hits:
-        parts.append('【公开地图候选】\n' + '\n'.join(f"{h.get('id')}：{h.get('name')}（{h.get('kind')}）" for h in hits))
+        def fmt(h):
+            dist = f"｜距≈{round(h['pixel_distance'])}px" if 'pixel_distance' in h else ''
+            desc = (h.get('description') or '').replace('\n', ' ').strip()[:70]
+            url = h.get('article_url') or ''
+            return f"{h.get('id')}｜{h.get('title')}（{h.get('category')}{dist}）：{desc}" + (f'｜{url}' if url else '')
+        parts.append('【公开地图候选】\n' + '\n'.join(fmt(h) for h in hits))
+    slugs = _region_slugs(target, anchor, places_map)
+    if lore_lines := _lore_refs(slugs):
+        parts.append('【区域生态与地标资料】\n' + '\n'.join(lore_lines))
+    if not is_host:
+        if mat_lines := _material_hints(slugs):
+            parts.append('【可用短模组候选（gm/prep/materials.yaml）】\n' + '\n'.join(mat_lines))
+        parts.append('【生态与素材参考】\n以上卡片与近 20 条事件仅用于防冲突核对，不是怪物或冒险素材上限。'
+                     '补生态与备支线请主动查上方区域资料、FR 公开设定（有网时优先搜 FR Wiki）、gm/prep/materials.yaml、'
+                     'reference/text/xanathar.txt 地形遭遇表、rules/srd/11-monsters.md 与 rules/ext/；'
+                     '不要只因旧日志没写过怪物就拿既有街市小贩凑日常杂活。')
     return '\n\n'.join(parts)
 
 

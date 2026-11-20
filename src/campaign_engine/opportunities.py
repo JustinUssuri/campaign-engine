@@ -8,7 +8,7 @@ import copy
 import yaml
 
 from . import agenda, contact, prices
-from .clock import split_clock, at_minutes, rain_season, month_day
+from .clock import split_clock, at_minutes, rain_season
 from .knowledge import entities, ancestors
 from .store import ROOT, cached, read_text
 
@@ -215,10 +215,6 @@ def action(state, op, ctx):
         here = set(ancestors(state['scene']['location_id']))
         if not here.intersection(group['at']):
             raise SystemExit('先到这组机会的公开查阅地点，再生成 / 刷新')
-        calendar = month_day(split_clock(state)[0])
-        month = calendar[0] if calendar else ''
-        if group.get('months') and month not in group['months']:
-            raise SystemExit('当前月份不在本表适用期，沿用已有记录；请维护登记本季班次规则，不照夏季表生成')
         batch = batch_of(state, group)
         saved = (state.get('opportunities') or {}).get(gid)
         if saved is None:
@@ -278,9 +274,10 @@ def city_provision(city):
 
 
 def provision(state):
-    """只提示当地可查的组；不把尚未查阅的条目判作玩家知情。"""
+    """只提示当地可查的组；不在板前但同城有登记组时提示城市入口，不判作玩家知情。"""
     found = groups(state)
-    if not found:
-        return ''
-    return '【日常公开信息】' + '；'.join(f'{g["name"]}：opportunities {gid}' for gid, g in found) + \
-        '；普通问车 / 看告示查此表，待刷新用 opportunity refresh；不是已经获知，不需前台世界问答。'
+    if found:
+        return '【日常公开信息】' + '；'.join(f'{g["name"]}：opportunities {gid}' for gid, g in found) + \
+            '；普通问车 / 看告示查此表，待刷新用 opportunity refresh；不是已经获知，不需前台世界问答。'
+    loc = contact.ground_location(state)
+    return city_provision(agenda.city(loc)) if loc else ''

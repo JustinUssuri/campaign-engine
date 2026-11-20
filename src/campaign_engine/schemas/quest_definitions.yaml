@@ -144,7 +144,7 @@ $defs:
       source: {enum: [location, acquaintance]}
       epic: {$ref: '#/$defs/epic'}
       play_type: {enum: [寻回或交付, 调查或追查, 探索, 交涉或调停, 排险]}
-      scale: {enum: [small, full, high]}
+      cr_band: {enum: ['1-2', '3-5', '6-8', '9-12+']}
       difficulty_basis: {$ref: '#/$defs/text'}
       adaptation: {$ref: '#/$defs/adaptation'}
       reward: {$ref: '#/$defs/reward'}
