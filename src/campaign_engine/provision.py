@@ -91,6 +91,7 @@ def quest_lines(state, ents):
     live = [q for q in state.get('quests') or [] if q.get('quest_version') == 1 and q.get('status') in ('open', 'active')]
     if not live:
         return []
+    from . import quests as Q
     from .quest_defs import definitions
     defs = definitions()
     out = []
@@ -98,12 +99,20 @@ def quest_lines(state, ents):
         defn = defs.get(q['id']) or {}
         status = '已知未接（接手用 quest accept）' if q['status'] == 'open' else '跟进中（完结用 quest resolve）'
         sites = [f'{name(ents, s)}({s})' for s in defn.get('sites') or () if s in ents]
-        todo = [oid for oid, row in (q.get('objectives') or {}).items() if not row.get('achieved')]
+        objs = defn.get('objectives') or {}
+        todo = []
+        for oid, row in (q.get('objectives') or {}).items():
+            if row.get('achieved'):
+                continue
+            fact = ((objs.get(oid) or {}).get('requires') or {}).get('fact') if q['status'] == 'active' else None
+            todo.append(f'{oid}[facts:{fact}]' if fact else oid)
         bits = [status]
         if sites:
             bits.append('地点：' + '、'.join(sites))
         if todo:
             bits.append('待办：' + '、'.join(todo))
+        if q['status'] == 'active' and (defn.get('outcomes') or {}):
+            bits.append('结局：' + Q.outcome_choices(q, defn))
         out.append(f"【任务】{q['id']} {q['title']}（{'｜'.join(bits)}）")
     return out
 

@@ -286,13 +286,49 @@ def direct_discovery(state, op, ctx, definition):
     return discover(state, definition, entry_id, ctx, print_text=True)
 
 
+def outcome_choices(q, definition):
+    opened = q.get('objectives') or {}
+    parts = []
+    for key, row in (definition.get('outcomes') or {}).items():
+        if all(oid in opened for oid in (row.get('after') or ())):
+            parts.append(f"{key}（{row['text']}）")
+        else:
+            parts.append(key)
+    return '、'.join(parts)
+
+
+def _missing_hint(q, definition, oid):
+    qid = q['id']
+    if oid in (q.get('objectives') or {}):
+        req = ((definition.get('objectives') or {}).get(oid) or {}).get('requires') or {}
+        fact = req.get('fact')
+        extra = f' 或在 facts 登记 {fact}' if fact else ''
+        return f'阶段 {oid}（用 quest progress {qid} --objective {oid} --why 公开依据{extra}）'
+    return f'阶段 {oid}（前置阶段未解锁或尚未达成）'
+
+
+def resolution_hint(q, definition):
+    opened = q.get('objectives') or {}
+    todo = [_missing_hint(q, definition, oid) for oid, row in opened.items() if not row.get('achieved')]
+    choices = outcome_choices(q, definition)
+    bits = []
+    if todo:
+        bits.append('先补足' + '；'.join(todo))
+    bits.append(f'再执行 quest resolve {q["id"]} --outcome <结局>（可用：{choices}）')
+    return '；'.join(bits)
+
+
 def settle(state, op, ctx, q, definition):
     from .config import pov_id
     pid = pov_id(state)
     outcome_id = op.get('outcome')
     outcome = definition['outcomes'].get(outcome_id)
-    if not outcome or not prerequisites(q, outcome['after']):
-        raise SystemExit('指定结局的达成依据尚不齐')
+    if not outcome:
+        raise SystemExit(f"请指定有效结局 --outcome：{outcome_choices(q, definition) or '无'}")
+    if not prerequisites(q, outcome['after']):
+        missing = [oid for oid in (outcome.get('after') or [])
+                   if not ((q.get('objectives') or {}).get(oid) or {}).get('achieved')]
+        raise SystemExit('指定结局的达成依据尚不齐：' + '；'.join(_missing_hint(q, definition, oid) for oid in missing))
     if 'xp_cr' in outcome:
         cr = str(outcome['xp_cr'])
         total = 0 if cr == '0' else xp.foe_xp(cr)
@@ -399,7 +435,7 @@ def action(state, op, ctx, definition, *, defer=True):
     if verb == 'discover':
         return direct_discovery(state, op, ctx, definition)
     q = get(state, qid)
-    if q is None and verb == 'accept' and defer:
+    if q is None and verb in ('accept', 'progress', 'resolve') and defer:
         ctx.quest_pending.append(op)
         return []
     if q is None or not structured(q):
@@ -417,9 +453,25 @@ def action(state, op, ctx, definition, *, defer=True):
         q.update(status='active', accepted=ctx.event_id)
         return [f"{qid} 开始跟进：{q['title']}"]
     if q['status'] != 'active':
+        if defer and q['status'] == 'open' and any(
+                p.get('id') == qid and p.get('action') == 'accept' for p in ctx.quest_pending):
+            ctx.quest_pending.append(op)
+            return []
         raise SystemExit(f'{qid} 要在实际开始跟进后登记成果')
     update(state, ctx)
     if verb == 'resolve':
+        outcome = definition['outcomes'].get(op.get('outcome'))
+        if defer and outcome and not prerequisites(q, outcome['after']):
+            missing = [oid for oid in (outcome.get('after') or [])
+                       if not ((q.get('objectives') or {}).get(oid) or {}).get('achieved')]
+            has_pending_progress = any(p.get('id') == qid and p.get('action') == 'progress' for p in ctx.quest_pending)
+            has_fact_req = any((((definition.get('objectives') or {}).get(oid) or {}).get('requires') or {}).get('fact')
+                               for oid in missing)
+            if has_pending_progress or has_fact_req:
+                ctx.quest_pending.append(op)
+                if getattr(ctx, 'quest_payload', None) is None:
+                    return [f'【待核验结项】{qid}（--outcome {op.get("outcome")}）：提交时将随本回合 facts / progress 核验并结算经验']
+                return []
         return settle(state, op, ctx, q, definition)
     oid, why = op.get('objective'), str(op.get('why') or '').strip()
     opened = q['objectives'].get(oid)

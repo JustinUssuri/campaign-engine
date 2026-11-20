@@ -495,7 +495,7 @@ def _missed_rumor_heard(state, st, t, a, ents):
     return hits
 
 
-def _quest_lifecycle_issues(state, t, a, ents):
+def _quest_lifecycle_issues(state, t, a, ents, st=None):
     if not a.narration:
         return []
     from .quest_defs import definitions
@@ -512,7 +512,7 @@ def _quest_lifecycle_issues(state, t, a, ents):
                       if Q.structured(q) and q.get('status') == 'open' and q['id'] not in accepted}
         raw_heard = (t.get('text') or {}).get('heard')
         told = {raw_heard} if isinstance(raw_heard, str) else set(raw_heard or ())
-        if told and WQ.on():
+        if WQ.on():
             rumors = WQ.load(WQ.RUMORS)
             for rid in told:
                 qid = (rumors.get(rid) or {}).get('支线任务')
@@ -520,6 +520,27 @@ def _quest_lifecycle_issues(state, t, a, ents):
                     qrow = Q.get(state, qid)
                     if qrow is None or qrow.get('status') == 'open':
                         candidates[qid] = (defs[qid]['title'], defs[qid])
+            for qid, defn in defs.items():
+                if qid in candidates or qid in accepted or Q.archived(state, qid):
+                    continue
+                qrow = Q.get(state, qid)
+                if qrow is not None and qrow.get('status') != 'open':
+                    continue
+                giver = (defn.get('commission') or {}).get('giver')
+                if not giver:
+                    continue
+                site_names = [n for s in defn.get('sites') or () for n in ((ents.get(s) or {}).get('names') or [])[:1] if len(n) >= 2]
+                rkeys = {k for e in (defn.get('entries') or {}).values() if e.get('kind') == 'rumor'
+                         for k in ((rumors.get(e.get('ref')) or {}).get('关键词') or []) if k}
+                for o in sched_adds:
+                    raw_who = o.get('who')
+                    who_tokens = re.split(r'[,，、]', raw_who) if isinstance(raw_who, str) else (raw_who or ())
+                    who = {resolve(str(w).strip(), ents) for w in who_tokens if str(w).strip()}
+                    what = str(o.get('what') or '')
+                    if giver in who and (defn['title'] in what or any(sn in what for sn in site_names)
+                                         or (rkeys and sum(k in what for k in rkeys) >= 2)):
+                        candidates[qid] = (defn['title'], defn)
+                        break
         for qid, (title, defn) in candidates.items():
             giver = (defn.get('commission') or {}).get('giver')
             site_names = [n for s in defn.get('sites') or () for n in ((ents.get(s) or {}).get('names') or [])[:1] if len(n) >= 2]
@@ -531,12 +552,18 @@ def _quest_lifecycle_issues(state, t, a, ents):
                 if (giver and giver in who) or title in what or any(sn in what for sn in site_names):
                     out.append(f'已为任务 {qid}「{title}」登记安排却尚未接单，请补动作 quest accept {qid}')
                     break
-    sched_dones = [o for o in ops if o.get('op') == 'schedule' and o.get('action') == 'done']
-    if sched_dones and any(o.get('op') in ('pay', 'give') for o in ops):
+    has_pay_give = any(o.get('op') in ('pay', 'give') for o in ops)
+    if has_pay_give:
+        sched_dones = [o for o in ops if o.get('op') == 'schedule' and o.get('action') == 'done']
         resolved = {o.get('id') for o in ops if o.get('op') == 'quest' and o.get('action') == 'resolve'}
         face = {nid for nid, rem in G.reactors(a.ruling or '', ents).items() if not rem}
         sched_map = state.get('schedule') or {}
-        for q in state.get('quests') or []:
+        pid = pov_id(state)
+        quests_now = (st or state).get('quests') or []
+        route_targets = {(o.get('op'), resolve(str(o.get('route') or '').partition('>')[2].strip(), ents))
+                         for o in ops if o.get('op') in ('pay', 'give')}
+        close_cue = bool(re.search(r'结清|酬金|酬劳|验收|交接|赏金', f'{a.ruling or ""}\n{a.narration or ""}'))
+        for q in quests_now:
             if not Q.structured(q) or q.get('status') != 'active' or q['id'] in resolved:
                 continue
             defn = defs.get(q['id']) or {}
@@ -544,13 +571,19 @@ def _quest_lifecycle_issues(state, t, a, ents):
             if not (giver and giver in a.present and giver in face):
                 continue
             site_names = [n for s in defn.get('sites') or () for n in ((ents.get(s) or {}).get('names') or [])[:1] if len(n) >= 2]
-            for o in sched_dones:
-                row = sched_map.get(o.get('id')) or {}
-                what = str(row.get('what') or '')
-                if giver in (row.get('who') or []) or q['title'] in what or any(sn in what for sn in site_names):
-                    out.append(f'委托人已在场结清相关安排，但任务 {q["id"]}「{q["title"]}」尚未结项；'
-                               f'若委托已完成请补足达成事实与 quest resolve {q["id"]} --outcome …')
-                    break
+            matched_sched = any(
+                giver in ((sched_map.get(o.get('id')) or {}).get('who') or [])
+                or q['title'] in str((sched_map.get(o.get('id')) or {}).get('what') or '')
+                or any(sn in str((sched_map.get(o.get('id')) or {}).get('what') or '') for sn in site_names)
+                for o in sched_dones
+            )
+            matched_handoff = ('give', giver) in route_targets
+            has_coin_reward = bool(re.search(r'\d+\s*(?:gp|sp|cp|金币|银币|铜币)',
+                                             str((defn.get('commission') or {}).get('reward') or ''), re.I))
+            matched_pay = has_coin_reward and close_cue and ('pay', pid) in route_targets
+            if matched_sched or matched_handoff or matched_pay:
+                out.append(f'委托人已在场结清相关安排，但任务 {q["id"]}「{q["title"]}」尚未结项；'
+                           f'若委托已完成，{Q.resolution_hint(q, defn)}')
     return out
 
 
@@ -1335,9 +1368,29 @@ def simulate(state0, ops, event_id, *, quest_payload=None):
         C.map_file(st, ctx)
     if quest_payload is not None:
         Q.rumor_discoveries(state0, st, ctx, quest_payload.get('narration'), quest_payload.get('heard'))
-        for op in ctx.quest_pending:
-            Q.action(st, op, ctx, Q.definitions()[op['id']], defer=False)
-    Q.update(st, ctx)
+        payload_facts = []
+        if quest_payload.get('facts'):
+            _, heard_now = presence(state0, st, ops, quest_payload, ctx.ents)
+            payload_facts, _ = fact_ops(state0, heard_now, quest_payload.get('facts'), event_id, ctx.ents)
+        order = {'discover': 0, 'accept': 1, 'progress': 2}
+        pending = sorted(ctx.quest_pending, key=lambda o: order.get(o.get('action'), 9))
+        resolves = [o for o in pending if o.get('action') == 'resolve']
+        for op in pending:
+            if op.get('action') == 'resolve':
+                continue
+            out = Q.action(st, op, ctx, Q.definitions()[op['id']], defer=False)
+            for idx, orig in enumerate(ops):
+                if orig is op and idx < len(per):
+                    per[idx].extend(out)
+        Q.update(st, ctx, payload_facts)
+        for op in resolves:
+            out = Q.action(st, op, ctx, Q.definitions()[op['id']], defer=False)
+            ctx.mech += out
+            for idx, orig in enumerate(ops):
+                if orig is op and idx < len(per):
+                    per[idx].extend(out)
+    else:
+        Q.update(st, ctx)
     rec = SC.reconcile(st, ops, ctx)
     if rec:
         ctx.notes += rec
@@ -1525,7 +1578,7 @@ def gates(state, t, st, ctx, info):
             extra.append(('site-here', f'刚进入地点钥匙 {sname}（{sid}）且本会话尚未翻开：先运行 agenda here 查看现场格局与NPC，再写正文提交'))
         for msg in _missed_rumor_heard(state, st, t, a, ents):
             extra.append(('rumor-heard', msg))
-        for msg in _quest_lifecycle_issues(state, t, a, ents):
+        for msg in _quest_lifecycle_issues(state, t, a, ents, st=st):
             extra.append(('quest-lifecycle', msg))
         if not t['ops'] and (a.player or '').lstrip().startswith(('（', '(')) and re.search(
                 r'场外|规则确认|未推时间|无.*状态变化', a.ruling or ''):
