@@ -35,14 +35,26 @@ def allowed(account):
 
 
 def exact(coins, amount):
-    """十进制币值的有界配钱；枚数大时也不逐枚遍历。"""
-    out = {}
-    for c in COINS:
-        n = min(coins.get(c, 0), amount // VALUE[c])
-        if n:
-            out[c] = n
-            amount -= n * VALUE[c]
-    return None if amount else out
+    """十进制币值的有界配钱（优先花 cp，再 sp，最后 gp，尽量保留金币）；O(1) 无循环。"""
+    if amount < 0:
+        return None
+    if amount == 0:
+        return {}
+    g_avail = coins.get('gp', 0)
+    s_avail = coins.get('sp', 0)
+    c_avail = coins.get('cp', 0)
+    if c_avail < amount % 10:
+        return None
+    g = max(0, (amount - 10 * s_avail - c_avail + 99) // 100)
+    if g > g_avail or 100 * g > amount:
+        return None
+    rem = amount - 100 * g
+    c_cap = min(c_avail, rem)
+    c = c_cap - (c_cap - rem % 10) % 10
+    s = (rem - c) // 10
+    if not (0 <= s <= s_avail and 0 <= c <= c_avail and 100 * g + 10 * s + c == amount):
+        return None
+    return {k: n for k, n in (('gp', g), ('sp', s), ('cp', c)) if n}
 
 
 def add(coins, bundle, sign=1):

@@ -47,6 +47,9 @@ def test_no_exact_coin_movement_can_convert():
     ({'sp': 1}, {'cp': 6}, {'cp': 4}),
     ({'gp': 1, 'cp': 6}, {'cp': 6}, {'gp': 1}),
     ({'cp': 20000, 'sp': 1}, {'cp': 6}, {'cp': 19994, 'sp': 1}),
+    ({'gp': 10, 'sp': 5, 'cp': 200}, {'gp': 1}, {'gp': 10, 'sp': 5, 'cp': 100}),
+    ({'gp': 10, 'sp': 2, 'cp': 90}, {'gp': 1}, {'gp': 10, 'sp': 1}),
+    ({'gp': 1, 'cp': 5}, {'gp': 1}, {'cp': 5}),
 ])
 def test_normal_payment(purse, price, remaining):
     s = state(purse)

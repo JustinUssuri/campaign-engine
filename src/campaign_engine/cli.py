@@ -508,6 +508,7 @@ OPS_HELP = """turn do 的动作（写法；一次几个用单独的 / 隔开：t
         schedule add ID --kind concern --who 谁 --what "惦记什么、他会怎么提" [--n 10 --where loc-…（同城当面才提）--about 账目/任务ID]
           （NPC 惦记：n 天没碰、碰得到就列待办；他提了 touch ID，结了 done，这回不提 defer --due-day N；塔莉娅的欠款应收自动生成）
         schedule edit|pause|resume|end|done|defer|touch ID [--until … --due-day N --why … --step N] | schedule off-day ID 154,157,160
+        schedule garrison --soldiers N [--captains 1] --why 事由（按守军人数同步更新 uthangol-payroll 日饷与 uthangol-supplies 月净余）
 年龄    age 名字 约62岁|62|~1439 --said 原话 [--member 群体里的名字 --race dwarf]（底卡写了年龄就登记，HR-009）
 任务    quest discover Q-… --entry 入口 | quest accept Q-… | quest progress Q-… --objective 目标 --why 实际结果
         quest resolve Q-… --outcome 结局（结构化任务） | quest resolve Q-0xx --summary "…" --with 雷蒙德|无（任务经验在参与的队员间均分；学徒不分）

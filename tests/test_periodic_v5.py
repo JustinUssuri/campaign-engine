@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from campaign_engine import billing, periodic, store
+from campaign_engine import billing, periodic, schedule as SC, store, turn
 
 
 @pytest.fixture()
@@ -149,3 +149,65 @@ def test_parse_effect_net_settlement():
     assert eff == {'type': 'net_settlement', 'amount_cp': 1016, 'coinage': 'mixed', 'from': 'pc-hubert'}
     with pytest.raises(SystemExit):
         periodic.parse_effect('net_settlement 100 cp')
+
+
+def test_garrison_update_syncs_payroll_and_supplies_and_settles(periodic_env):
+    import shlex
+    state, tmp_path = periodic_env
+    ents_path = tmp_path / 'sessions' / 'entities.yaml'
+    ents_text = ents_path.read_text(encoding='utf-8')
+    ents_text = ents_text.replace('npc:\n', 'npc:\n  npc-madek: 马德克\n', 1)
+    ents_path.write_text(ents_text, encoding='utf-8')
+    ents = {
+        'npc-madek': {'kind': 'npc', 'where': 'loc-bandit-city', 'sure': ['马德克'], 'names': ['马德克']},
+        'npc-mira-001': {'kind': 'npc', 'where': 'loc-bandit-city', 'sure': ['米拉'], 'names': ['米拉']},
+        'loc-bandit-city': {'kind': 'place', 'sure': ['山堡'], 'names': ['山堡']},
+    }
+    state['scene']['off_scene_npcs'] = {'npc-madek': 'loc-bandit-city', 'npc-mira-001': 'loc-bandit-city'}
+    state['ledger']['accounts']['uthangol-treasury']['coins'] = {'gp': 50, 'sp': 0, 'cp': 8000}
+    state['schedule']['uthangol-payroll'] = {
+        'kind': 'daily', 'status': 'active', 'at': '23:59',
+        'effect': {
+            'type': 'payroll', 'from': 'uthangol-treasury', 'location': 'loc-bandit-city',
+            'managed_by': 'npc-mira-001',
+            'service': {
+                'npc-madek': {'role': '守备队长及19守卒', 'start': 443, 'interval': 10, 'daily_cp': 210, 'paid_days': 30},
+            },
+        },
+    }
+    state['schedule']['uthangol-supplies'] = {
+        'kind': 'monthly', 'status': 'active', 'at': '23:59',
+        'effect': {'type': 'net_settlement', 'amount_cp': 603, 'to': 'uthangol-treasury', 'coinage': 'mixed'},
+    }
+
+    assert periodic.garrison_counts(state) == {
+        'captains': 1, 'soldiers': 19, 'total': 20, 'daily_cp': 210, 'supplies_net_cp': 603,
+    }
+    assert '1队长+19守卒（210 cp/日｜路钱补给月净 +603 cp）' in periodic.garrison_hint(state)
+
+    op = turn.parse_op(shlex.split('schedule garrison --soldiers 24 --why "新募五名守卒"'), state)
+    out = SC.schedule_op(state, op, _ctx(ents=ents))
+    assert any('1队长+24守卒（260 cp/日）' in x for x in out)
+    svc_row = state['schedule']['uthangol-payroll']['effect']['service']['npc-madek']
+    assert svc_row['daily_cp'] == 260
+    assert svc_row['paid_days'] == 30
+    assert state['schedule']['uthangol-supplies']['effect'] == {
+        'type': 'net_settlement', 'amount_cp': 12, 'from': 'uthangol-treasury',
+        'note': '乌坦戈尔路钱与日常补给月净支（25人编制，全年平滑）',
+    }
+
+    ctx = _ctx(ents=ents)
+    pay_out = periodic.settle_payroll(state, 'uthangol-payroll', state['schedule']['uthangol-payroll'], 482, ctx)
+    assert pay_out
+    assert svc_row['paid_days'] == 40
+    assert state['ledger']['accounts']['uthangol-treasury']['coins'] == {'gp': 50, 'sp': 0, 'cp': 5400}
+
+    sup_out = periodic.settle_net(state, 'uthangol-supplies', state['schedule']['uthangol-supplies'], 487, ctx)
+    assert sup_out
+    assert state['ledger']['accounts']['uthangol-treasury']['coins'] == {'gp': 50, 'sp': 0, 'cp': 5388}
+
+    op2 = turn.parse_op(shlex.split('schedule garrison --soldiers 14 --captains 1 --why "五人退伍"'), state)
+    SC.schedule_op(state, op2, _ctx(ents=ents))
+    assert state['schedule']['uthangol-payroll']['effect']['service']['npc-madek']['daily_cp'] == 160
+    assert state['schedule']['uthangol-supplies']['effect']['to'] == 'uthangol-treasury'
+    assert state['schedule']['uthangol-supplies']['effect']['amount_cp'] == 1218

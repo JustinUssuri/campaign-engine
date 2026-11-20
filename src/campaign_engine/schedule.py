@@ -17,7 +17,7 @@ import re
 
 from .clock import parse_when, at_minutes, split_clock, tenday_of, is_month_end, month_day
 from .knowledge import entities, where_now, in_scope, resolve
-from . import billing, periodic
+from . import billing, epics, periodic
 
 DEFAULT_AT = {'once': '00:00', 'yearly': '00:00', 'daily': '23:59', 'tenday_end': '23:59', 'monthly': '23:59', 'every_n_days': '00:00'}
 
@@ -381,8 +381,7 @@ def schedule_op(state, op, ctx):
     ents = ctx.ents or entities()
     S = sched(state)
     act, sid = op['action'], op['id']
-    from .epics import ACTION_PREFIX
-    if sid.startswith(ACTION_PREFIX):
+    if sid.startswith(epics.ACTION_PREFIX):
         if act == 'report':
             from .scheduled_results import mark_reported
             return mark_reported(state, sid, ctx)
@@ -461,6 +460,8 @@ def schedule_op(state, op, ctx):
     if act == 'report':
         from .scheduled_results import mark_reported
         return mark_reported(state, sid, ctx)
+    if act == 'garrison':
+        return periodic.set_garrison(state, op['soldiers'], captains=op.get('captains', 1), why=op.get('why') or '')
     if s.get('checkpoint'):
         if act in ('done', 'defer', 'pause', 'resume'):
             raise SystemExit('委托节点沿定时结果结单或登记后续日期；实际取消用 schedule end --why 事由')

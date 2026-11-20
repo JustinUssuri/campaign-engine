@@ -117,6 +117,21 @@ def quest_lines(state, ents):
     return out
 
 
+GARRISON_KEYWORDS = ('守军', '灰骑', '军饷', '公库', '招兵', '入伍', '退伍', '编制')
+GARRISON_NPCS = {'npc-madek', 'npc-mira-001', 'npc-grey-ostur'}
+
+
+def _garrison_supply_line(state, sc, npcs, prompt, terms):
+    from . import periodic
+    if not periodic.garrison_counts(state):
+        return None
+    loc = sc.get('location_id')
+    if (loc == 'loc-bandit-city' or 'loc-bandit-city' in terms
+            or GARRISON_NPCS.intersection(npcs) or any(k in prompt for k in GARRISON_KEYWORDS)):
+        return periodic.garrison_hint(state)
+    return None
+
+
 def supply(state, text=''):
     """无状态、幂等、约 500–1,500 字的当前场面快照。→ (文本, {npcs, topics})。"""
     from . import agenda as WQ, billing, effects as EF, equipment as EQ, opportunities as OP, travel as JV
@@ -142,6 +157,8 @@ def supply(state, text=''):
     lines.extend(quest_lines(state, ents))
     if bill_hint := billing.hint(state):
         lines.append(bill_hint)
+    if (garrison_line := _garrison_supply_line(state, sc, npcs, prompt, terms)):
+        lines.append(garrison_line)
     if state.get('effects'):
         lines.append('【效果】' + clean(EF.listing(state, pid)))
     if (state.get('journey') or {}).get('status') in ('进行', '暂停'):

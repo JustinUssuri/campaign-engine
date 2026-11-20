@@ -831,12 +831,14 @@ def op_parser():
     a.add_argument('--desc')
     sub.add_parser('via').add_argument('loc')
     a = sub.add_parser('schedule')
-    a.add_argument('action', choices=['add', 'delegate', 'remind', 'reconsider', 'edit', 'pause', 'resume', 'end', 'done', 'defer', 'touch', 'off-day', 'report'])
-    a.add_argument('id')
+    a.add_argument('action', choices=['add', 'delegate', 'remind', 'reconsider', 'edit', 'pause', 'resume', 'end', 'done', 'defer', 'touch', 'off-day', 'report', 'garrison'])
+    a.add_argument('id', nargs='?')
     a.add_argument('days', nargs='?')
     for k in ('--kind', '--who', '--where', '--seen-at', '--at', '--effect', '--what', '--due-day', '--next-day', '--until',
               '--until-day', '--n', '--why', '--about', '--prepare', '--execution', '--business'):
         a.add_argument(k, dest=k[2:].replace('-', '_'))
+    a.add_argument('--soldiers', type=int)
+    a.add_argument('--captains', type=int)
     a.add_argument('--step', action='append', help='clock：--step "天数:事"（可多次）；done：第几步')
     a.add_argument('--workdays', action='store_true')
     a.add_argument('--checkpoint', action='store_true', default=None)
@@ -946,6 +948,15 @@ def parse_op(words, state=None):
     op = {k.rstrip('_'): v for k, v in vars(ns).items() if v not in (None, False, [])}
     if op['op'] == 'schedule':
         action = op['action']
+        if action == 'garrison':
+            for key in ('soldiers', 'captains'):
+                if getattr(ns, key, None) is not None:
+                    op[key] = getattr(ns, key)
+            if op.get('soldiers') is None or not str(op.get('why') or '').strip():
+                raise SystemExit('写成：schedule garrison --soldiers N [--captains 1] --why 事由')
+            op['id'] = op.get('id') or 'uthangol-payroll'
+        elif not op.get('id'):
+            raise SystemExit('schedule 需要安排 ID')
         if action in ('delegate', 'remind'):
             if op.get('kind', 'once') != 'once':
                 raise SystemExit('delegate 和 remind 用于一次性的事；周期安排沿 schedule add')

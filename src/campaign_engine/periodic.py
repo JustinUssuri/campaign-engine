@@ -1,10 +1,114 @@
 """统一周期结算引擎：替代分散的微观经营与供应链模拟，只执行已校准的宏观周期收付。"""
+import re
+
 from . import ledger
 from .clock import at_minutes, is_month_end, month_day
 from .knowledge import in_scope, where_now
 from .mechanics import roll_expr
 
 FINANCIAL = {'pay', 'roll_pay', 'net_settlement', 'transit_transfer', 'payroll'}
+
+GARRISON_NPC = 'npc-madek'
+GARRISON_PAYROLL_ID = 'uthangol-payroll'
+GARRISON_SUPPLIES_ID = 'uthangol-supplies'
+GARRISON_TREASURY_ID = 'uthangol-treasury'
+GARRISON_BASE_HEADCOUNT = 20
+GARRISON_BASE_NET_CP = 603  # 916 - 843.65 = +72.35 gp/年 ≈ +603 cp/月
+GARRISON_FOOD_CP_PER_PERSON_MONTH = 123  # 4.0417 cp/日 × 365 / 12 ≈ 123 cp/人/月
+GARRISON_CAPTAIN_DAILY_CP = 20
+GARRISON_SOLDIER_DAILY_CP = 10
+
+
+def garrison_supplies_net_cp(total_headcount):
+    """按守军总人数重算乌坦戈尔路钱减日常补给月净余（>0 入公库，<0 由公库补）。"""
+    return GARRISON_BASE_NET_CP - (int(total_headcount) - GARRISON_BASE_HEADCOUNT) * GARRISON_FOOD_CP_PER_PERSON_MONTH
+
+
+def garrison_counts(state):
+    """读取当前守军编制 (captains, soldiers, daily_cp, supplies_net_cp)；未启用则 None。"""
+    sched = state.get('schedule') or {}
+    payroll = sched.get(GARRISON_PAYROLL_ID) or {}
+    roster = (payroll.get('effect') or {}).get('service') or {}
+    row = roster.get(GARRISON_NPC)
+    if not row:
+        return None
+    daily_cp = int(row.get('daily_cp') or 0)
+    role = str(row.get('role') or '')
+    if m := re.search(r'(?:(\d+)队长|守备队长)及(\d+)守卒', role):
+        captains = int(m.group(1)) if m.group(1) is not None else 1
+        soldiers = int(m.group(2))
+    else:
+        captains = 1 if daily_cp >= GARRISON_CAPTAIN_DAILY_CP else 0
+        soldiers = max(0, (daily_cp - captains * GARRISON_CAPTAIN_DAILY_CP) // GARRISON_SOLDIER_DAILY_CP)
+    sup_eff = (sched.get(GARRISON_SUPPLIES_ID) or {}).get('effect') or {}
+    if sup_eff.get('type') == 'net_settlement':
+        amt = int(sup_eff.get('amount_cp') or 0)
+        net_cp = -amt if sup_eff.get('from') == GARRISON_TREASURY_ID else amt
+    else:
+        net_cp = garrison_supplies_net_cp(captains + soldiers)
+    return {'captains': captains, 'soldiers': soldiers, 'total': captains + soldiers,
+            'daily_cp': daily_cp, 'supplies_net_cp': net_cp}
+
+
+def garrison_hint(state):
+    """返回供主持参考的守军与自动调账一行提示。"""
+    info = garrison_counts(state)
+    if not info:
+        return None
+    net = info['supplies_net_cp']
+    net_str = f'+{net} cp' if net >= 0 else f'{net} cp'
+    return (f"【公国守军】当前在册 {info['captains']}队长+{info['soldiers']}守卒"
+            f"（{info['daily_cp']} cp/日｜路钱补给月净 {net_str}）；"
+            f"增减员用 turn do schedule garrison --soldiers N [--captains {info['captains']}] --why 事由")
+
+
+def set_garrison(state, soldiers, *, captains=1, why=''):
+    """同步更新守军人数对应的 uthangol-payroll 日饷与 uthangol-supplies 月净余。"""
+    if type(soldiers) is not int or soldiers < 0 or type(captains) is not int or captains < 0:
+        raise SystemExit('守军人数须为非负整数')
+    sched = state.get('schedule') or {}
+    payroll = sched.get(GARRISON_PAYROLL_ID)
+    if not payroll or (payroll.get('effect') or {}).get('type') != 'payroll':
+        raise SystemExit(f'缺少 {GARRISON_PAYROLL_ID} 自动发薪安排')
+    roster = payroll['effect'].setdefault('service', {})
+    prev = garrison_counts(state)
+    row = roster.setdefault(GARRISON_NPC, {'start': state['scene']['in_world_time']['campaign_day'],
+                                           'interval': 10, 'paid_days': 0})
+    daily_cp = captains * GARRISON_CAPTAIN_DAILY_CP + soldiers * GARRISON_SOLDIER_DAILY_CP
+    if captains == 0 and soldiers == 0:
+        role = '守军已解散（0人）'
+    elif captains == 1:
+        role = f'守备队长及{soldiers}守卒'
+    else:
+        role = f'{captains}队长及{soldiers}守卒'
+    row['role'] = role
+    row['daily_cp'] = daily_cp
+
+    total = captains + soldiers
+    net_cp = garrison_supplies_net_cp(total)
+    sup = sched.get(GARRISON_SUPPLIES_ID)
+    sup_msg = ''
+    if sup and (sup.get('effect') or {}).get('type') == 'net_settlement':
+        if net_cp >= 0:
+            sup['effect'] = {
+                'type': 'net_settlement', 'amount_cp': net_cp, 'to': GARRISON_TREASURY_ID,
+                'coinage': 'mixed', 'note': f'乌坦戈尔路钱与日常补给月净余（{total}人编制，全年平滑）',
+            }
+            sup['what'] = (f'乌坦戈尔山口路钱减日常粮草、马料、燃料及普通维修的月度净余'
+                           f'（{total}人编制，全年平滑：+{net_cp} cp/月），月末自动入公库。')
+            sup_msg = f'；{GARRISON_SUPPLIES_ID} 月净余调为 +{net_cp} cp'
+        else:
+            sup['effect'] = {
+                'type': 'net_settlement', 'amount_cp': -net_cp, 'from': GARRISON_TREASURY_ID,
+                'note': f'乌坦戈尔路钱与日常补给月净支（{total}人编制，全年平滑）',
+            }
+            sup['what'] = (f'乌坦戈尔山口路钱减日常粮草、马料、燃料及普通维修的月度净支'
+                           f'（{total}人编制，全年平滑：-{abs(net_cp)} cp/月），月末自动从公库补支。')
+            sup_msg = f'；{GARRISON_SUPPLIES_ID} 月净支调为 {net_cp} cp'
+
+    old_desc = f"{prev['captains']}队长+{prev['soldiers']}守卒（{prev['daily_cp']} cp/日）" if prev else '未登记'
+    note = f'（{why}）' if why else ''
+    return [f'守军编制更新{note}：{old_desc} → {captains}队长+{soldiers}守卒（{daily_cp} cp/日）{sup_msg}']
 
 
 def coins_of(amount_cp, coinage='cp'):
