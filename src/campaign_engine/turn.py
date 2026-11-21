@@ -689,6 +689,8 @@ def op_parser():
     a = sub.add_parser('shape')
     a.add_argument('form')
     a.add_argument('--beast', action='store_true')
+    a.add_argument('--keep', help='变形时继续拿在手或穿在身上的随身装备（逗号分隔，不吸收）')
+    a.add_argument('--absorb', help='变回精灵时仍继续收起的随身装备，或主动指定吸收的随身装备（逗号分隔）')
     sub.add_parser('rest').add_argument('kind', choices=['long', 'short'])
     a = sub.add_parser('spend')
     a.add_argument('what')

@@ -312,6 +312,78 @@ class FlightLoad(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(SystemExit):
                 self.weigh('pc-001', cash_lb=value)
 
+    def test_absorbed_personal_gear_excluded_from_flight_and_blocked_from_access(self):
+        from campaign_engine import equipment as EQ, mechanics as M
+        self.cards['塔莉娅']['形态']['raven'] = {'形态': '渡鸦', '别名': ['渡鸦', 'Raven'],
+                                            '力量': 2, '体型': '微型', '速度': {'飞': 50}}
+        self.cat.update({
+            'kit': {'name': '随身包', 'kind': 'container', 'lb': 2},
+            'cloak': {'name': '斗篷', 'kind': 'clothing', 'lb': 3},
+            'wand': {'name': '魔杖', 'kind': 'misc', 'lb': 1},
+            'art-object': {'name': '艺术品', 'kind': 'misc', 'lb': 5},
+        })
+        self.s['characters']['pc-001'].update({
+            'current_form': 'elf',
+            'shapechange': {'active': True, 'form': '精灵', 'lasting': True},
+        })
+        self.s['scene']['in_world_time'] = {'campaign_day': 1, 'elapsed_minutes_from_opening': 0}
+        self.add('item-kit', 'kit', 'pc-001')
+        self.add('item-cloak', 'cloak', 'pc-001', how='穿戴')
+        self.add('item-wand', 'wand', 'item-kit')
+        self.add('item-coin-pouch-001', 'pack', 'item-kit')
+        # 预估渡鸦形态：个人随身物吸收，外载 0 / 7.5 磅，核验通过
+        preview = F.travel_speed(self.s, 'pc-001', form='渡鸦')
+        self.assertTrue(preview['load_verified'])
+        self.assertEqual((preview['load']['known_lb'], preview['load']['capacity_lb']), (0.0, 7.5))
+        # 真正变为渡鸦：个人装备吸收，大宗货物/art-object 不吸收
+        self.s['items']['bar'] = {'name': '银条', 'type': 'art-object', 'in': 'pc-001'}
+        M.shape(self.s, {'form': '渡鸦', 'beast': True}, None)
+        self.assertTrue(self.s['items']['item-kit'].get('absorbed'))
+        self.assertTrue(self.s['items']['item-cloak'].get('absorbed'))
+        self.assertFalse(self.s['items']['bar'].get('absorbed'))
+        self.assertEqual(F.report(self.s, 'pc-001')['known_lb'], 5.0)
+        self.assertFalse(EQ.carried(self.s, 'item-wand', 'pc-001'))
+        with self.assertRaisesRegex(SystemExit, '已随变形吸收'):
+            I.put(self.s, {'item': 'item-wand', 'in': 'loc-test'}, None)
+        # 变回精灵自动恢复穿戴与容器可用状态
+        M.shape(self.s, {'form': '精灵'}, None)
+        self.assertFalse(self.s['items']['item-kit'].get('absorbed'))
+        self.assertTrue(EQ.carried(self.s, 'item-wand', 'pc-001'))
+        self.assertEqual(I.carried(self.s, 'pc-001')[0], 16.0)
+
+    def test_keep_and_absorb_cap_and_airborne_restriction(self):
+        from campaign_engine import mechanics as M
+        self.cards['塔莉娅']['形态']['raven'] = {'形态': '渡鸦', '别名': ['渡鸦', 'Raven'],
+                                            '力量': 2, '体型': '微型', '速度': {'飞': 50}}
+        self.cat.update({
+            'cloak': {'name': '斗篷', 'kind': 'clothing', 'lb': 3},
+            'pack2': {'name': '大包', 'kind': 'container', 'lb': 80},
+        })
+        self.s['characters']['pc-001'].update({
+            'current_form': 'dragon',
+            'shapechange': {'active': False, 'lasting': True},
+        })
+        self.s['scene']['in_world_time'] = {'campaign_day': 1, 'elapsed_minutes_from_opening': 0}
+        self.add('item-cloak', 'cloak', 'pc-001')
+        self.add('pack-a', 'pack2', 'pc-001')
+        self.add('pack-b', 'pack2', 'pc-001')
+        # 龙身虽有 570 磅承重，吸收个人随身装备仍受 150 磅人形上限限制；第二只 80 磅大包留在外面
+        M.shape(self.s, {'form': '渡鸦', 'beast': True, 'keep': 'item-cloak'}, None)
+        self.assertFalse(self.s['items']['item-cloak'].get('absorbed'))
+        self.assertTrue(self.s['items']['pack-a'].get('absorbed'))
+        self.assertFalse(self.s['items']['pack-b'].get('absorbed'))
+        self.assertEqual(F.report(self.s, 'pc-001')['known_lb'], 83.0)
+        # 变回巨型蝙蝠先清空，再测试飞行途中不会把外携物新吸收进身体
+        M.shape(self.s, {'form': '精灵'}, None)
+        self.s['items'].pop('pack-a')
+        self.s['items'].pop('pack-b')
+        M.shape(self.s, {'form': 'bat', 'beast': True}, None)
+        F.start(self.s, 'pc-001')
+        self.add('midair-cloak', 'cloak', 'pc-001')
+        M.shape(self.s, {'form': 'raven', 'beast': True}, None)
+        self.assertFalse(self.s['items']['midair-cloak'].get('absorbed'))
+        self.assertEqual(F.report(self.s, 'pc-001')['known_lb'], 3.0)
+
 
 if __name__ == '__main__':
     unittest.main()

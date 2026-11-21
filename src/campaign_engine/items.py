@@ -283,6 +283,19 @@ def holder(state, iid):
     return None
 
 
+def is_absorbed(state, iid):
+    """物品自身或所在任意上层容器正随变形吸收进身体保存（HR-012）。"""
+    its = items(state)
+    if iid not in its:
+        return False
+    return bool(its[iid].get('absorbed')) or any(bool(its[x].get('absorbed')) for x in chain(state, iid) if x in its)
+
+
+def _require_accessible(state, iid, action='取用'):
+    if is_absorbed(state, iid):
+        raise SystemExit(f'{label(items(state)[iid])} 已随变形吸收保存，须先变回精灵或解除吸收才能{action}（HR-012）')
+
+
 def default_how(state, it, cat=None):
     """没写 how 的按去处推：地点放着；容器装着（牲口在车上套着、东西在牲口身上驮着）；人：牲口和车牵着，旧 spot 写穿着戴着的穿戴、
     写了别的 spot 的带着，塔莉娅身上没写 spot 的拿着（E1567 手里的规矩），NPC 带着。"""
@@ -440,10 +453,11 @@ def person_capacity(who, state):
 
 
 def carried(state, who, cat=None):
-    """(磅, [不知道重量的])：这个人拿着、带着、穿戴的（牵着的牲口和车不算）。"""
+    """(磅, [不知道重量的])：这个人拿着、带着、穿戴的（牵着的牲口和车、随变形吸收的不算）。"""
     total, unknown = 0.0, []
     for c in children(state, who):
-        if is_team(items(state)[c], cat):
+        it = items(state)[c]
+        if is_team(it, cat) or it.get('absorbed'):
             continue
         w, u = weight(state, c, cat)
         total += w
@@ -611,7 +625,9 @@ def give(state, op, ctx):
     s, d = person(src.strip(), state=state) if src.strip() else None, person(dst.strip(), state=state)
     if not d:
         raise SystemExit(f'give：“{dst}”没登记')
-    iid = split_off(state, find_item(state, op['item'], s), op.get('qty'), ctx)
+    src_iid = find_item(state, op['item'], s)
+    _require_accessible(state, src_iid, '交出')
+    iid = split_off(state, src_iid, op.get('qty'), ctx)
     it = items(state)[iid]
     if not src.strip():
         pid = pov_id(state)
@@ -627,6 +643,7 @@ def give(state, op, ctx):
 def lend(state, op, ctx):
     """lend 物品 --to 乙（交给乙拿着、代管，主人不变）；return 物品（回到主人手上）。等于 put 物品 --to 乙。"""
     iid = find_item(state, op['item'])
+    _require_accessible(state, iid, '借出或归还')
     it = items(state)[iid]
     if op.get('back'):
         o = owners(it)[0]
@@ -653,7 +670,10 @@ def put(state, op, ctx):
     cat = catalog(ctx)
     its = items(state)
     iid = find_item(state, op['item'])
+    _require_accessible(state, iid, '取放')
     dst = place_of(state, op['in'])
+    if dst in its:
+        _require_accessible(state, dst, '往里放东西')
     if dst == iid or (dst in its and iid in chain(state, dst)):
         raise SystemExit('不能放进自己（或自己里面的东西）')
     if tdef(its[iid], cat).get('fixed') and (dst in its or is_person(dst)):
@@ -693,9 +713,11 @@ def put_all(state, op, ctx):
         raise SystemExit('put --all --from 地点[:细处]|容器 --in 去处')
     src, _, spot = re.sub('：', ':', raw).partition(':')
     where = place_of(state, src)
+    if where in items(state):
+        _require_accessible(state, where, '往外拿东西')
     cat = catalog(ctx)
     movers = [i for i, v in items(state).items() if v.get('in') == where and (not spot or v.get('spot') == spot)
-              and not is_team(v, cat) and not tdef(v, cat).get('fixed')]
+              and not is_team(v, cat) and not tdef(v, cat).get('fixed') and not is_absorbed(state, i)]
     if not movers:
         raise SystemExit(f'{raw} 没有能挪的东西')
     out = []
@@ -708,6 +730,7 @@ def put_all(state, op, ctx):
 def use(state, op, ctx):
     """use 物品 [N]：用掉 N（qty 或 uses），用完就删。"""
     iid = find_item(state, op['item'])
+    _require_accessible(state, iid, '使用')
     it = items(state)[iid]
     n = float(op.get('n') or 1)
     key = 'uses' if 'uses' in it else 'qty'
@@ -833,6 +856,7 @@ def sell(state, op, ctx):
         if not str(op.get('why') or '').strip():
             raise SystemExit('sell --export 要写 --why，说明已落实的买家外运依据')
     iid = find_item(state, op['item'])
+    _require_accessible(state, iid, '卖出')
     it = items(state)[iid]
     name = label(it)
     price, note = priced(state, {**op, 'item': it.get('type') or name}, ctx, it.get('qty') or 1,
@@ -845,6 +869,7 @@ def sell(state, op, ctx):
 def consign(state, op, ctx):
     """consign 物品 --to 莎琳 --terms "卖出留一成"：交给对方寄卖（持有人变），记一笔金额未定的应收。"""
     iid = find_item(state, op['item'])
+    _require_accessible(state, iid, '交出寄卖')
     it = items(state)[iid]
     d = person(op['to'], state=state)
     it['in'] = d
@@ -883,6 +908,7 @@ def new_item(state, op, ctx):
 def drop_item(state, op, ctx):
     """drop-item 物品 --why …：丢了、坏了、吃完了、死了（牲口从车的常用牲口里划掉）。"""
     iid = find_item(state, op['item'])
+    _require_accessible(state, iid, '丢弃或销毁')
     it = items(state).pop(iid)
     for c in [k for k, v in items(state).items() if v.get('in') == iid]:
         items(state)[c]['in'] = it.get('in')
@@ -899,6 +925,7 @@ def edit_item(state, op, ctx):
     """edit-item 物品 --name/--qty/--uses/--note/--hp/--team 牲口,…/--type 类型：改实例的状态；重量、单位、种类、数据卡在类型上
     （货品表，场外维护）。旧东西（没写 type）照旧可改 --unit/--kind/--card/--weight。"""
     iid = find_item(state, op['item'])
+    _require_accessible(state, iid, '修改')
     it = items(state)[iid]
     out = []
     if it.get('type') and any(op.get(k) is not None for k in LEGACY_FIELDS):
@@ -936,6 +963,7 @@ def kit(state, op, ctx):
     k = kit_id(state)
     if not k:
         raise SystemExit('没有随身包（kind: kit 或 type: kit）')
+    _require_accessible(state, k, '移动随身包')
     pid = pov_id(state)
     dst = pid if op['where'] == '身上' else state['characters'][pid].get('home_loc')
     if its[k]['in'] == dst:
@@ -958,7 +986,8 @@ def kit_line(state):
         return '随身包：无'
     inside = [label(v) for v in its.values() if v.get('in') == k]
     cash = (state.get('ledger') or {}).get('accounts', {}).get('pc-cash', {}).get('coins')
-    return f'随身包（{kit_where(state)}）：' + '、'.join(inside) + (f'；现钱 {ledger.fmt(cash)}' if cash else '')
+    tag = '·已吸收' if is_absorbed(state, k) else ''
+    return f'随身包（{kit_where(state)}{tag}）：' + '、'.join(inside) + (f'；现钱 {ledger.fmt(cash)}' if cash else '')
 
 
 def led(state):
@@ -987,16 +1016,18 @@ def led_line(state):
 
 
 def in_hand(state):
-    """主角手里拿着的（how 拿着：直接在身上、不是随身包、没收好、不是牲口和车）。"""
+    """主角手里拿着的（how 拿着：直接在身上、不是随身包、没收好、不是牲口和车、没随变形吸收）。"""
     cat = catalog()
     pid = pov_id(state)
-    return [i for i, v in items(state).items() if v.get('in') == pid and how_of(state, i, cat) == '拿着']
+    return [i for i, v in items(state).items()
+            if v.get('in') == pid and not is_absorbed(state, i) and how_of(state, i, cat) == '拿着']
 
 
 def worn(state, who=None):
     cat = catalog()
     who = pov_id(state) if who is None else who
-    return [i for i, v in items(state).items() if v.get('in') == who and how_of(state, i, cat) == '穿戴']
+    return [i for i, v in items(state).items()
+            if v.get('in') == who and not is_absorbed(state, i) and how_of(state, i, cat) == '穿戴']
 
 
 def worn_line(state):
@@ -1020,6 +1051,7 @@ def hand_line(state, ents=None):
 def hold(state, op, ctx):
     """hold 物品 --why …：这回合走动或过了很久，东西还一直拿在手里（不改数据，只是表态）。"""
     iid = find_item(state, op['item'])
+    _require_accessible(state, iid, '拿在手里')
     if iid not in in_hand(state):
         raise SystemExit(f'{label(items(state)[iid])} 不在{pov_name(state)}手里（{where_text(state, iid)}），不用 hold')
     return [f'{label(items(state)[iid])} 还拿在手里：{op.get("why") or "未写"}']
@@ -1028,12 +1060,14 @@ def hold(state, op, ctx):
 def attune(state, op, ctx):
     """attune 物品 [--end]：同调魔法物品（SRD 06-equipment.md:1356–1372：短休时专注一件；最多同时三件；同样的东西不能同调两件）。"""
     iid = find_item(state, op['item'])
+    _require_accessible(state, iid, '卖出')
     it = items(state)[iid]
     pid = pov_id(state)
     if op.get('end'):
         if it.pop('同调', None) is None:
             raise SystemExit(f'{label(it)} 没同调')
         return [f'{label(it)} 结束同调']
+    _require_accessible(state, iid, '同调')
     if not (state.get('_turn') or {}).get('short_rested'):
         raise SystemExit('同调要在短休里专注一件：这回合先 rest short，再 attune')
     if not it.get('magic'):

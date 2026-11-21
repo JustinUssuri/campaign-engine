@@ -306,8 +306,11 @@ def report(state, who, riders=None):
             return
         if iid in seen:
             return
-        visiting.add(iid)
         item = items[iid]
+        if item.get('absorbed'):
+            seen.add(iid)
+            return
+        visiting.add(iid)
         typedef = I.tdef(item, cat)
         kind = typedef.get('kind')
         name = I.label(item, cat)
@@ -394,6 +397,9 @@ def travel_speed(state, who=None, *, form=None, miles=None, riders=None):
         if selected is None:
             raise SystemExit(f'没有已登记形态「{form}」，不临时补造飞速')
         viewed = copy.deepcopy(state)
+        from . import mechanics as M
+        airborne = pid in ((viewed.get('flight') or {}).get('airborne') or {})
+        M.apply_shape_equipment(viewed, selected, allow_absorb=not airborne)
         viewed['characters'][pid]['current_form'] = selected
     card, _ = _card(viewed, who)
     effective = EF.modifiers(viewed, who, card)

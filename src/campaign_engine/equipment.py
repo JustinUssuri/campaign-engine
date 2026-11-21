@@ -15,9 +15,9 @@ def person(term=None, state=None):
 
 
 def carried(state, iid, who):
-    """在本人或本人背包里；车、驮畜、别人的容器不能算随身。"""
+    """在本人或本人背包里；车、驮畜、别人的容器和随变形吸收的不算随身可用。"""
     its = state.get('items') or {}
-    if iid not in its:
+    if iid not in its or I.is_absorbed(state, iid):
         return False
     path = I.chain(state, iid)
     return path[-1] == who and all(I.kind_of(its[x]) == 'container' for x in path[:-1])
@@ -26,18 +26,20 @@ def carried(state, iid, who):
 def summary(state, who=None, compact=False):
     who = pov_id(state) if who is None else who
     its = state.get('items') or {}
-    groups = {'穿戴': [], '手持': [], '随身': [], '车上': [], '别处': []}
+    groups = {'穿戴': [], '手持': [], '随身': [], '已吸收': [], '车上': [], '别处': []}
     for iid, it in its.items():
         own = who in I.owners(it)
         if carried(state, iid, who):
             how = I.how_of(state, iid)
             key = '穿戴' if it.get('in') == who and how == '穿戴' else '手持' if it.get('in') == who and how == '拿着' else '随身'
+        elif I.is_absorbed(state, iid) and I.holder(state, iid) == who:
+            key = '已吸收'
         elif own:
             key = '车上' if any(I.kind_of(its[x]) == 'vehicle' for x in I.chain(state, iid) if x in its) else '别处'
         else:
             continue
         # 供给只递武器、护甲、手持和穿戴，完整查询仍列出所有东西。
-        if compact and key not in ('穿戴', '手持') and I.kind_of(it) not in ('weapon', 'armor'):
+        if compact and (key == '已吸收' or (key not in ('穿戴', '手持') and I.kind_of(it) not in ('weapon', 'armor'))):
             continue
         text = I.label(it)
         if key == '别处':

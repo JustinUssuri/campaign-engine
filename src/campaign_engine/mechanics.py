@@ -177,20 +177,159 @@ def advance(state, op, ctx):
     return out
 
 
+def _split_item_terms(raw):
+    if not raw:
+        return []
+    return [x.strip() for x in re.split(r'[,，、]', str(raw)) if x.strip()]
+
+
+def _can_absorb_top(state, iid, cat):
+    it = (state.get('items') or {}).get(iid) or {}
+    from . import items as I
+    if I.is_team(it, cat):
+        return False, '牲口和车不能吸收进身体'
+    kind = I.kind_of(it, cat)
+    if kind in ('goods', 'feed'):
+        return False, '大宗货物与草料不能吸收进身体'
+    if it.get('type') == 'art-object':
+        return False, '艺术品与金银条块等贵重财物不能直接吸收进身体'
+    return True, None
+
+
+def _absorb_weight_lb(state, iid, cat):
+    from . import items as I, flight as F
+    w, unknown = I.weight(state, iid, cat)
+    if unknown:
+        return None, unknown
+    pouch = F._coin_pouch_id()
+    its = state.get('items') or {}
+    if pouch and pouch in its and (pouch == iid or iid in I.chain(state, pouch)):
+        coins = ((state.get('ledger') or {}).get('accounts') or {}).get('pc-cash', {}).get('coins') or {}
+        w += sum(v for v in coins.values() if isinstance(v, (int, float))) / 50.0
+    return w, []
+
+
+def apply_shape_equipment(state, new_form, keep=None, absorb=None, *, allow_absorb=True):
+    """HR-012：变形吸收/恢复直接带在塔莉娅身上的个人随身装备。
+    - 变回精灵：吸收物默认恢复原有穿戴/携带/容器状态（--absorb 指定则继续收起）。
+    - 变成非精灵或恢复龙身：默认在不超过人形 150 磅及当前形态承重上限内吸收个人随身装备（--keep 留在外面）；
+      已有 absorbed 物品继续保持吸收（除非在 --keep 里）；大宗货物、牲口/车、art-object、未知重量或飞行中新拾外携物不自动吸收。
+    """
+    from . import items as I
+    pid = pov_id(state)
+    its = state.get('items') or {}
+    cat = I.catalog()
+    top_ids = [i for i, v in its.items() if v.get('in') == pid]
+
+    def resolve_top(spec, flag):
+        out = []
+        for term in _split_item_terms(spec):
+            iid = I.find_item(state, term)
+            if its[iid].get('in') != pid:
+                raise SystemExit(f'{flag} 只能指定直接带在身上的装备：「{I.label(its[iid], cat)}」现在在 {I.where_text(state, iid)}')
+            out.append(iid)
+        return set(out)
+
+    keep_ids = resolve_top(keep, '--keep')
+    absorb_ids = resolve_top(absorb, '--absorb')
+    overlap = keep_ids & absorb_ids
+    if overlap:
+        raise SystemExit(f'同一件装备不能同时写 --keep 和 --absorb：{"、".join(I.label(its[i], cat) for i in overlap)}')
+
+    cap = min(I.person_capacity(pid, state) or 150.0, 150.0)
+    already_w = 0.0
+    for i in top_ids:
+        if its[i].get('absorbed') and i not in keep_ids:
+            w, u = _absorb_weight_lb(state, i, cat)
+            if not u and w is not None:
+                already_w += w
+
+    restored, absorbed_now, kept_ext = [], [], []
+    if new_form == 'elf':
+        for i in top_ids:
+            if i in keep_ids or i not in absorb_ids:
+                if its[i].pop('absorbed', None):
+                    restored.append(I.label(its[i], cat))
+            elif its[i].get('absorbed'):
+                absorbed_now.append(I.label(its[i], cat))
+            else:
+                ok, reason = _can_absorb_top(state, i, cat)
+                if not ok:
+                    raise SystemExit(f'--absorb {I.label(its[i], cat)}：{reason}')
+                if not allow_absorb:
+                    raise SystemExit('飞行途中不能把外携装备新吸收进身体（HR-012）')
+                w, u = _absorb_weight_lb(state, i, cat)
+                if u or w is None or already_w + w > cap + 1e-9:
+                    raise SystemExit(f'--absorb {I.label(its[i], cat)}：未知重量或超出个人装备吸收上限（{cap:g} 磅）')
+                its[i]['absorbed'] = True
+                already_w += w
+                absorbed_now.append(I.label(its[i], cat))
+    else:
+        for i in top_ids:
+            it = its[i]
+            if i in keep_ids:
+                if it.pop('absorbed', None):
+                    restored.append(I.label(it, cat))
+                kept_ext.append(I.label(it, cat))
+                continue
+            if it.get('absorbed'):
+                continue
+            explicit = i in absorb_ids
+            if not allow_absorb:
+                if explicit:
+                    raise SystemExit('飞行途中不能把外携装备新吸收进身体（HR-012）')
+                continue
+            ok, reason = _can_absorb_top(state, i, cat)
+            if not ok:
+                if explicit:
+                    raise SystemExit(f'--absorb {I.label(it, cat)}：{reason}')
+                continue
+            w, u = _absorb_weight_lb(state, i, cat)
+            if u or w is None:
+                if explicit:
+                    raise SystemExit(f'--absorb {I.label(it, cat)}：重量未知，不能吸收进身体')
+                continue
+            if already_w + w > cap + 1e-9 or already_w + w > 150.0 + 1e-9:
+                if explicit:
+                    raise SystemExit(f'--absorb {I.label(it, cat)}：超过个人随身装备吸收上限（{cap:g} 磅）')
+                kept_ext.append(I.label(it, cat))
+                continue
+            it['absorbed'] = True
+            already_w += w
+            absorbed_now.append(I.label(it, cat))
+
+    notes = []
+    if absorbed_now:
+        notes.append('吸收：' + '、'.join(absorbed_now))
+    if restored:
+        notes.append('恢复随身：' + '、'.join(restored))
+    if kept_ext:
+        notes.append('留在外面：' + '、'.join(kept_ext))
+    return notes
+
+
 def shape(state, op, ctx):
-    """shape 精灵|<形态> [--beast] / shape end。施放与切换（HR-001：魔法动作，重施刷新时限；不限时以后没有时限）。"""
+    """shape 精灵|<形态> [--beast] [--keep …] [--absorb …] / shape end。施放与切换（HR-001：魔法动作；HR-012：随身装备吸收/恢复）。"""
     sh, p = pc(state)['shapechange'], pc(state)
     now = state['scene']['in_world_time']['elapsed_minutes_from_opening']
+    airborne = pov_id(state) in ((state.get('flight') or {}).get('airborne') or {})
     if op['form'] == 'end':
         if not sh.get('active'):
             raise SystemExit('现在没有变形')
+        notes = apply_shape_equipment(state, 'dragon', keep=op.get('keep'), absorb=op.get('absorb'),
+                                      allow_absorb=not airborne)
         sh['active'] = False
         p['current_form'] = 'dragon'
-        return [f'{hhmm(state, now)} 结束变形，回龙身']
+        msg = f'{hhmm(state, now)} 结束变形，回龙身'
+        return [msg + ('（' + '；'.join(notes) + '）' if notes else '')]
+    new_form = 'elf' if op['form'] in ('精灵', 'elf') else op['form']
+    notes = apply_shape_equipment(state, new_form, keep=op.get('keep'), absorb=op.get('absorb'),
+                                  allow_absorb=not airborne)
     sh.update(active=True, form=op['form'], kind='beast' if op.get('beast') else 'humanoid',
               cast_at_elapsed=now, expires_at_elapsed=None if sh.get('lasting') else now + 60)
-    p['current_form'] = 'elf' if op['form'] in ('精灵', 'elf') else op['form']
-    return [f'{hhmm(state, now)} 施放变形：{op["form"]}（' + ('不限时' if sh.get('lasting') else f'到 {hhmm(state, now + 60)}') + '）']
+    p['current_form'] = new_form
+    msg = f'{hhmm(state, now)} 施放变形：{op["form"]}（' + ('不限时' if sh.get('lasting') else f'到 {hhmm(state, now + 60)}') + '）'
+    return [msg + ('；' + '；'.join(notes) if notes else '')]
 
 
 # ---------- 休息 ----------

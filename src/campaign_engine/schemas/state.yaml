@@ -550,6 +550,7 @@ properties:
         in: {type: string, minLength: 1, x-msg: 写地点 ID、容器物品 ID 或人}
         how: {enum: [放着, 装着, 拿着, 带着, 穿戴, 牵着, 套着, 驮着]}   # 跟上级的关系；不写照去处推
         slot: {enum: [衣, 甲, 头, 斗篷, 手, 腕, 脚, 饰品]}           # 穿戴的部位（SRD 同类物品＋一套衣服）
+        absorbed: {type: boolean}                                    # HR-012：随变形吸收进身体保存的直接随身装备；不计外载且不可取用
         team: {type: array, items: {type: string}}                  # 车的常用牲口（物品 ID）：交到人手上时同处的都套上
         同调: {type: string}                                          # 跟谁同调了（SRD：最多三件）
         hp: {type: [number, 'null']}
