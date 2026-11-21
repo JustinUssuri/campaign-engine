@@ -6,8 +6,9 @@
   look 词,…（设定 world/ / 人 / 任务）/ items [词] / ledger / schedule / pc / gm 词 / kobolds / ages [名字]（NPC 现年，HR-009）/ stats
   rule 英文条目（SRD 整条和页码：Grappled、Fireball、Goblin Boss；没有精确条目就按词搜段落）
   world [--all]（设定文件列表；--all 拼成整本看）
-  map route 甲>乙 | map where 名字 | map slots 图 [--near 点]（地图：路程、位置、生成城图上的空位）
-  map add 图 ID 名字 --near 空位|点 [--min N --src E####] [--loc loc-…] [--alias …] [--note …]（新地点挂上地图，写 world/map.yaml）
+  map route 甲>乙 | map where 名字 | map slots 图 [--near 点] | map floors [图ID] | map check [图ID] | map battle
+  map add region|图 ID 名字 --near … [--dir NE --mi N | --at X,Y | --min N] [--loc loc-…] [--layer floor-…] [--note …]
+  map build [--fit] | map floor-set 图ID [--link 全图点ID] <<'EOF' | map battle-set <<'EOF'
   开着回合时，读命令保留查阅依据；不是可创作内容白名单。
 回合（每个游戏回合一个，没有例外）：
   opportunities [组ID] [--all]（只读普通车队/告示；--migrate 仅维护补登已公布首批）
@@ -615,12 +616,17 @@ def main(argv=None, *, before_run=None):
     sub.add_parser('rule').add_argument('term', nargs='+')
     sub.add_parser('world').add_argument('--all', action='store_true')
     mp = sub.add_parser('map')
-    mp.add_argument('action', choices=['route', 'where', 'slots', 'add'])
+    mp.add_argument('action', choices=['route', 'where', 'slots', 'add', 'build', 'check', 'floors', 'floor-set', 'battle', 'battle-set'])
     mp.add_argument('args', nargs='*')
-    for f in ('--near', '--loc', '--note', '--src'):
+    for f in ('--near', '--loc', '--note', '--src', '--dir', '--at', '--kind', '--road', '--group', '--layer', '--link'):
         mp.add_argument(f)
     mp.add_argument('--min', type=float)
+    mp.add_argument('--mi', type=float)
+    mp.add_argument('--straight-mi', dest='straight_mi', type=float)
     mp.add_argument('--alias', action='append')
+    mp.add_argument('--fit', action='store_true')
+    mp.add_argument('--always', action='store_true')
+    mp.add_argument('--clear', action='store_true')
     sub.add_parser('role').add_argument('name', nargs='?')
     vc = sub.add_parser('vec', help='本地中文句向量+BM25 缓存管理（存在 ~/.cache/campaign-engine）')
     vc.add_argument('action', choices=['status', 'sync'])
@@ -1069,7 +1075,7 @@ def writes(a):
     if c == 'opportunities':
         return a.migrate
     if c == 'map':
-        return a.action == 'add'
+        return a.action in ('add', 'build', 'floor-set', 'battle-set') or (a.action == 'battle' and a.clear)
     if c == 'turn':
         return a.sub not in READ_TURN
     if c == 'label':

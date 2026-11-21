@@ -273,7 +273,7 @@ def join(state, op, ctx):
     lines = ['加入：' + '、'.join(added)]
     EF.project(state)
     publish(ctx, lines)
-    return lines + ['敌我卡（只给主持）：' + '；'.join(cardlines), '（新加入的还没站位：pos 名字=格子）']
+    return lines + ['敌我卡（只给主持）：' + '；'.join(cardlines), '（还没站位：pos 名字=格子；战场地形见 map battle-set 与 docs/maps.md）']
 
 
 def split_op(state, op, ctx):
@@ -2131,13 +2131,20 @@ def map_file(st, ctx):
         except ValueError:
             old = None
     cb = st.get('combat') or {}
-    if cb.get('started') == ctx.event_id:  # 这回合新开打：上一场的场景、地形、图例、旁观者不留
-        old = {'scale': 5, 'scene': st['scene'].get('location_description') or st['scene'].get('location_id') or ''}
+    if cb.get('started') == ctx.event_id:  # 这回合新开打：上一场的场景、地形、图例、旁观者不留（本场预置地形除外）
+        scene_id = st['scene'].get('location_id') or ''
+        scene_desc = st['scene'].get('location_description') or scene_id
+        if old and old.get('prepared_for') and old.get('prepared_for') in {scene_id, scene_desc, ctx.event_id}:
+            old = {k: v for k, v in old.items() if k in ('scale', 'scene', 'terrain', 'legend', 'note', 'offmap', 'cols', 'rows')}
+            old.setdefault('scale', 5)
+            old['scene'] = scene_desc or old.get('scene') or ''
+        else:
+            old = {'scale': 5, 'scene': scene_desc}
     if cb.get('active'):
         ps = cb.get('positions') or {}
         miss = [e['name'] for e in cb.get('initiative_order') or [] if e['id'] not in ps and standing(st, e)]
         if miss:
-            ctx.pending.append(f"战斗地图：{'、'.join(miss)} 还没站位（turn do pos 名字=C4 …；场景、地形照 tools/battle_map.md 手写进 maps/positions.json）")
+            ctx.pending.append(f"战斗地图：{'、'.join(miss)} 还没站位（turn do pos 名字=C4 …；地形用 map battle-set，见 docs/maps.md）")
     from .clock import clock
     st = dict(st, _clock=clock(st).split(' ')[-1])
     ctx.files['maps/positions.json'] = json.dumps(map_json(st, old), ensure_ascii=False, indent=1) + '\n'

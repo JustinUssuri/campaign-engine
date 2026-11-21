@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="/web/vendor/leaflet/leaflet.css">
 <style>
 /* Layout: tab row + one full-width Leaflet board + a legend line. Parchment look, same palette as the old campaign sheet.
-   Data: maps/atlas.json，由 tools/mapgen.py 从 world/map.yaml 和存档生成；这页只画，不算。 */
+   Data: maps/atlas.json，由 campaign map build 从 world/map.yaml 和存档生成；这页只画，不算。 */
 :root {
   --paper: #efe3c6; --paper-deep: #e2d1a8; --ink: #3b2a1a; --ink-soft: #7a6146;
   --copper: #b0612c; --river: #4f7891;
@@ -69,10 +69,10 @@ h1 { font-weight: 400; font-size: 1.6rem; margin: 0; }
     <label><input type="checkbox" id="floor-textures" checked>材质与纹理</label>
     <span id="floor-context">去顶俯视 · 同比例分层</span>
   </div>
-  <section id="fort-study" hidden aria-label="强盗堡新版结构图">
-    <div class="tabs" id="fort-sheets" aria-label="图纸选择"></div>
-    <p>完整期图和现状图沿用同一套建筑编号　<a id="fort-original" target="_blank" rel="noopener">打开原图放大</a></p>
-    <img id="fort-sheet" alt="强盗堡全堡结构平面" style="display:block;width:100%;height:auto;background:#faf7ee">
+  <section id="floor-study" hidden aria-label="平面图图纸">
+    <div class="tabs" id="floor-sheets" aria-label="图纸选择"></div>
+    <p><a id="floor-original" target="_blank" rel="noopener">打开原图放大</a></p>
+    <img id="floor-sheet" alt="" style="display:block;width:100%;height:auto;background:#faf7ee">
   </section>
   <div id="map"></div>
   <p class="legend" id="legend"></p>
@@ -269,7 +269,6 @@ function drawRegionRivers(r, bounds) {
 
 function drawRegionRoads(r, bounds) {
   const routes = (r.routes || []).filter(route => route.points?.length >= 2);
-  if (!routes.length) return;
   const colors = { shared: '#625342', pass: '#9e3c29', mine: '#a86813', water: '#376d84' };
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
@@ -288,15 +287,15 @@ function drawRegionRoads(r, bounds) {
     if (route.kind === 'water') path.setAttribute('stroke-dasharray', '3 5');
     else if (route.kind === 'pack') path.setAttribute('stroke-dasharray', '6 4');
     svg.appendChild(path);
-    if (route.label_at) {
-      const [x, y] = route.label_at;
+    if (route.distance_miles != null) {
+      const [x, y] = route.label_at || midpoint(pts);
       const m = L.marker([-y, x], {
         icon: L.divIcon({ className: '', iconSize: [0, 0] }), interactive: false,
       }).addTo(layer);
       label(m, `${route.distance_miles} 英里`, 'route', 2, 5, 'center');
     }
   }
-  L.svgOverlay(svg, bounds, { pane: 'roads', interactive: false }).addTo(layer);
+  if (routes.length) L.svgOverlay(svg, bounds, { pane: 'roads', interactive: false }).addTo(layer);
   for (const point of r.route_waypoints || []) {
     const m = L.circleMarker([-point.at[1], point.at[0]], {
       radius: 3, color: INK, weight: 1.5, fillColor: '#f7efdc', fillOpacity: 1,
@@ -452,33 +451,22 @@ function drawFloor(pid, keepView) {
   document.getElementById('legend').textContent = plan.note + (textured ? ' 点开建筑看尺寸；门槛符号表示入口，开闭沿现场。' : ' 点开一间屋看说明；浅色缺口是门。');
 }
 
-const FORT_SHEETS = {
-  plan: ['全堡修订平面', '/maps/studies/fort-revision-2026-11-13.svg'],
-  current: ['全堡现状', '/maps/studies/fort-site-damage-2026-11-13.svg'],
-  residence: ['内堡家庭、客房与服务', '/maps/studies/fort-keep-refit-2026-11-13.svg'],
-  damage: ['内堡当前残损', '/maps/studies/fort-keep-damage-2026-11-13.svg'],
-};
-function drawFortStudy(sheet = 'plan') {
-  if (!Object.hasOwn(FORT_SHEETS, sheet)) {
-    sheet = 'plan';
-    history.replaceState(null, '', '#floor-bandit-keep');
-  }
-  const [title, src] = FORT_SHEETS[sheet];
-  document.getElementById('fort-sheets').innerHTML = Object.entries(FORT_SHEETS).map(([id, [name]]) =>
-    `<button type="button" data-sheet="${id}" class="${id === sheet ? 'on' : ''}" aria-pressed="${id === sheet}">${name}</button>`).join('');
-  document.querySelectorAll('#fort-sheets button').forEach(b => b.addEventListener('click', () => {
-    drawFortStudy(b.dataset.sheet);
-    history.replaceState(null, '', '#floor-bandit-keep:' + b.dataset.sheet);
+function drawFloorStudy(floorId, sheetId) {
+  const plan = floors.plans[floorId];
+  const sheets = plan.sheets;
+  const sheet = sheets.find(candidate => candidate.id === sheetId) || sheets[0];
+  const hash = '#floor-' + floorId;
+  if (sheetId && sheetId !== sheet.id) history.replaceState(null, '', hash);
+  document.getElementById('floor-sheets').innerHTML = sheets.map(({id, title}) =>
+    `<button type="button" data-sheet="${esc(id)}" class="${id === sheet.id ? 'on' : ''}" aria-pressed="${id === sheet.id}">${esc(title)}</button>`).join('');
+  document.querySelectorAll('#floor-sheets button').forEach(button => button.addEventListener('click', () => {
+    history.replaceState(null, '', hash + ':' + button.dataset.sheet);
+    drawFloorStudy(floorId, button.dataset.sheet);
   }));
-  const img = document.getElementById('fort-sheet');
-  img.src = src + '?v=20261113-fort-site'; img.alt = '强盗堡·' + title;
-  document.getElementById('fort-original').href = img.src;
-  document.getElementById('legend').textContent = {
-    plan: '完整期的中院、北院和南端内堡。建筑编号对应全堡现状图。',
-    current: '按完整期建筑编号标出今天的可用设施、残损和坍塌。内堡室内见逐房残损图。',
-    residence: '完整期的内堡家庭、客房和家务空间。',
-    damage: '按原房号标出现存构件损坏，颜色区分轻损、中损、重损和局部坍塌。',
-  }[sheet];
+  const img = document.getElementById('floor-sheet');
+  img.src = sheet.src; img.alt = plan.title + ' · ' + sheet.title;
+  document.getElementById('floor-original').href = img.src;
+  document.getElementById('legend').textContent = sheet.note || plan.note || '';
 }
 function tabs() {
   return [['region', data.region.title], ...Object.entries(data.layers).map(([id, l]) => [id, l.title]),
@@ -490,8 +478,8 @@ function show(name, keepView) {
   tab = name;
   const floorId = name.startsWith('floor-') ? name.slice(6) : null;
   document.getElementById('floor-options').hidden = !floorId || floors.plans[floorId]?.art !== 'fortress';
-  const study = floorId === 'bandit-keep';
-  document.getElementById('fort-study').hidden = !study;
+  const study = !!(floorId && floors.plans[floorId]?.sheets?.length);
+  document.getElementById('floor-study').hidden = !study;
   document.getElementById('map').hidden = study;
   if (study) document.getElementById('floor-options').hidden = true;
   if (!floorId) document.getElementById('map').classList?.remove('textured-floor', 'arid-floor');
@@ -500,8 +488,9 @@ function show(name, keepView) {
   if (name !== 'region') regionFocus = null;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
   if (study) {
-    drawFortStudy(location.hash.slice(1).split(':')[1]);
-    if (location.hash.slice(1).split(':')[0] !== name) history.replaceState(null, '', '#' + name);
+    const [current, sheet] = location.hash.slice(1).split(':');
+    if (current !== name) history.replaceState(null, '', '#' + name);
+    drawFloorStudy(floorId, current === name ? sheet : undefined);
     return;
   }
   map.invalidateSize();
@@ -529,7 +518,10 @@ function regionRoadOverview(focus) {
 function fromHash() {
   let [t, focus] = location.hash.slice(1).split(':');
   // Accept shared plan IDs as well as canonical floor-* links.
-  if (Object.hasOwn(floors.plans || {}, t)) t = 'floor-' + t;
+  if (Object.hasOwn(floors.plans || {}, t)) {
+    t = 'floor-' + t;
+    history.replaceState(null, '', '#' + t + (focus ? ':' + focus : ''));
+  }
   if (t === 'uthangol') {
     const pin = data.region.pins.find(p => p.id === focus) ||
       data.region.pins.find(p => (p.details || []).some(d => d.id === focus)) ||
@@ -540,7 +532,7 @@ function fromHash() {
   regionFocus = t === 'region' && [...data.region.pins, ...(data.region.route_waypoints || [])].some(p => p.id === focus) ? focus : null;
   if (t !== tab) show(t);
   else if (t === 'region') { refreshRegionPins(); refreshLabels(); }
-  else if (t === 'floor-bandit-keep') drawFortStudy(focus);
+  else if (t.startsWith('floor-') && floors.plans[t.slice(6)]?.sheets?.length) drawFloorStudy(t.slice(6), focus);
   const overview = t === 'region' ? regionRoadOverview(focus) : null;
   if (overview) {
     const points = overview.flatMap(route =>
@@ -573,7 +565,7 @@ async function load(first) {
       tabs().some(([id]) => id === tab) ? show(tab, true) : fromHash();
     }
   } catch (e) {
-    if (first) document.getElementById('legend').textContent = (e instanceof SyntaxError && /JSON/.test(e.message) ? '读不到 maps/atlas.json：先跑 tools/mapgen.py。' : '地图画出错：' + e.message);
+    if (first) document.getElementById('legend').textContent = (e instanceof SyntaxError && /JSON/.test(e.message) ? '读不到 maps/atlas.json：先跑 campaign map build。' : '地图画出错：' + e.message);
     console.error(e);
   }
 }

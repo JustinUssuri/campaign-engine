@@ -1,7 +1,7 @@
 """地图集：world/map.yaml + 存档 → maps/atlas.json（maps/atlas.html 读它）。
 
-    python3 tools/mapgen.py          生成 maps/atlas.json
-    python3 tools/mapgen.py --fit    另印路程拟合报告（偏差超过 25% 的边）
+    campaign map build          生成 maps/atlas.json
+    campaign map build --fit    另印路程拟合报告（偏差超过 25% 的边）
 
 坐标从路程求：城里的步行分钟、城外的英里都换成直线英里，加上 anchor 的大致方位（弱约束，只定朝向），
 最小二乘求每个点的位置。只放回合里出现过的地方；不读 gm/。
@@ -335,6 +335,24 @@ def build_layer(lid, layer, seen, chain, children):
     return out, [(r, dict(e, layer=lid)) for r, e in fit_report(pos, [e for e in edges if e['src'] != '图'])]
 
 
+def polyline_midpoint(pts):
+    """折线按欧氏弧长取中点，缺省给 region.routes 的里程标签定位。"""
+    if not pts:
+        return [0.0, 0.0]
+    if len(pts) == 1:
+        return [round(float(pts[0][0]), 3), round(float(pts[0][1]), 3)]
+    segs = [math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) for i in range(len(pts) - 1)]
+    half = sum(segs) / 2
+    acc = 0.0
+    for i, seg in enumerate(segs):
+        if acc + seg >= half:
+            t = (half - acc) / (seg or 1.0)
+            return [round(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, 3),
+                    round(pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t, 3)]
+        acc += seg
+    return [round(float(pts[-1][0]), 3), round(float(pts[-1][1]), 3)]
+
+
 def build():
     cfg = yaml.safe_load(MAP.read_text(encoding='utf-8'))
     aliases = entity_aliases()
@@ -343,6 +361,8 @@ def build():
     reg = cfg['region']
     all_terms = {(lid, k): terms(k, v, aliases) for lid, ly in layers.items() for k, v in ly['nodes'].items()}
     all_terms.update({('region', k): terms(k, v, aliases) for k, v in reg['pins'].items()})
+    all_terms.update({('waypoint', p['id']): terms(p['id'], p, aliases)
+                      for p in reg.get('route_waypoints', []) if p.get('known_only')})
     all_terms.update({('detail', f"{k}:{d['id']}"): terms(d['id'], d, aliases)
                       for k, v in reg['pins'].items() for d in v.get('details', [])})
     # 挂在城镇下面的地方（places.yaml），回合里出现过的列进弹窗
@@ -376,12 +396,18 @@ def build():
                      'tier': v.get('tier', 1), 'min_zoom': v.get('min_zoom', -4),
                      'inside': children(v.get('loc')), 'details': details})
     pin_ids = {p['id'] for p in pins}
+    waypoints = [{k: v for k, v in p.items() if k in ('id', 'name', 'at', 'note', 'label_direction')}
+                 for p in reg.get('route_waypoints', []) if not p.get('known_only') or ('waypoint', p['id']) in seen]
+    visible = pin_ids | {p['id'] for p in waypoints}
     # 明确批准的地理路线直接采用原图像素；旧三项图钉连线仍只在两端已知时输出。
     routes = []
     for route in reg.get('routes', []):
         if isinstance(route, dict):
-            if route.get('points'):
-                routes.append(route)
+            if route.get('points') and set(route.get('requires') or ()).issubset(visible):
+                r = {k: v for k, v in route.items() if k not in ('from', 'to', 'requires')}
+                if not r.get('label_at') and r.get('distance_miles') is not None and len(r['points']) >= 2:
+                    r['label_at'] = polyline_midpoint(r['points'])
+                routes.append(r)
         else:
             a, b, lab = route
             if a in pin_ids and b in pin_ids:
@@ -406,28 +432,31 @@ def build():
         data['region']['tiles'] = {**reg['tiles'], 'url': '/' + reg['tiles']['url']}
     if reg.get('rivers'):
         data['region']['rivers'] = reg['rivers']
-    if reg.get('route_waypoints'):
-        data['region']['route_waypoints'] = reg['route_waypoints']
+    if waypoints:
+        data['region']['route_waypoints'] = waypoints
     return data, fit
 
 
 def write_atlas(data):
     """完整写好后替换公开文件；写入失败时保留上一版与原权限。"""
-    text = json.dumps(data, ensure_ascii=False, indent=1) + '\n'
+    write_map_file(OUT, json.dumps(data, ensure_ascii=False, indent=1) + '\n')
+
+
+def write_map_file(path, text):
     try:
-        mode = stat.S_IMODE(OUT.stat().st_mode)
+        mode = stat.S_IMODE(path.stat().st_mode)
     except FileNotFoundError:
         mode = 0o644
     tmp = None
     try:
-        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=OUT.parent,
-                                         prefix='.' + OUT.name + '.', delete=False) as stream:
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=path.parent,
+                                         prefix='.' + path.name + '.', delete=False) as stream:
             tmp = Path(stream.name)
             stream.write(text)
             stream.flush()
             os.fchmod(stream.fileno(), mode)
             os.fsync(stream.fileno())
-        os.replace(tmp, OUT)
+        os.replace(tmp, path)
     finally:
         if tmp is not None:
             tmp.unlink(missing_ok=True)

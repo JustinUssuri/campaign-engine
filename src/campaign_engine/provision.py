@@ -148,6 +148,9 @@ def supply(state, text=''):
     terms = topic_terms(prompt, ents)
 
     lines = [SCENE.summary(state, ents)]
+    from .mapcli import scene_hint
+    if map_hint := scene_hint(state, prompt):
+        lines.append(map_hint)
     pc = (state.get('characters') or {}).get(pid) or {}
     if c := pc.get('control'):
         mode = '受控' if c.get('where', '近') == '近' else '魅惑'

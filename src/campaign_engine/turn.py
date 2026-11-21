@@ -1820,6 +1820,10 @@ def _commit(state, narration, attempt):
     result['calendar_date'] = st['scene']['in_world_time']['calendar_date']
     result['notes'] = warns + v4notes + (['开回合以后存档被别的会话改过（不是新事件，多半是维护）：动作已按最新存档算']
                                          if t.get('rev') and t['rev'] != base_rev else [])
+    if state['scene'].get('location_id') != st['scene'].get('location_id'):
+        from .mapcli import scene_hint
+        if map_hint := scene_hint(st, arrived=True, ents=ents):
+            result['notes'].append(map_hint)
     from .provision import background_line
     result['background'] = background_line(st, at_commit=True)  # 只排队回执，CLI 外层输出成功后才记“提示过”
     result['changes'] = '；'.join(x for p in per for x in front(p))

@@ -1,5 +1,5 @@
 """楼层平面图通行检查：maps/floorplans.json 每张图的 checks 逐条找路，走不通的报出来。
-    python3 tools/floorcheck.py [图ID]
+    campaign map check [图ID]
 走得通＝离墙、离家具都留 1.2 尺（过道至少约 2.4 尺宽）能从起点走到终点；门是墙上的缺口。"""
 import json, sys
 from collections import deque
@@ -90,19 +90,44 @@ def check_floor(fl, routes):
     return res
 
 
-def main():
-    plans = json.loads((ROOT / 'maps' / 'floorplans.json').read_text(encoding='utf-8'))['plans']
-    want = sys.argv[1:] or list(plans)
-    bad = 0
-    for pid in want:
-        p = plans[pid]
-        for fl in p['floors']:
-            for name, steps, why in check_floor(fl, [c for c in p.get('checks', []) if c['floor'] == fl['name']]):
-                if steps is None:
-                    bad += 1
-                    print(f'✗ {p["title"]}·{fl["name"]} {name}：' + (f'{why}站在墙边或家具里' if why else '走不通'))
-                else:
-                    print(f'✓ {p["title"]}·{fl["name"]} {name}（约 {steps * STEP:.0f} 尺）')
+def validate_plan(p):
+    """校验单张平面图的动线 checks，返回 (失败条数, 输出行列表)。"""
+    floors = {fl['name']: fl for fl in p.get('floors', [])}
+    checks = p.get('checks', [])
+    lines = [f'✗ {p["title"]}·{c["name"]}：找不到带房间的楼层 {c["floor"]}'
+             for c in checks if not floors.get(c['floor'], {}).get('rooms')]
+    bad = len(lines)
+    for fl in floors.values():
+        routes = [c for c in checks if c['floor'] == fl['name']]
+        if not routes or not fl.get('rooms'):
+            continue
+        for name, steps, why in check_floor(fl, routes):
+            if steps is None:
+                bad += 1
+                lines.append(f'✗ {p["title"]}·{fl["name"]} {name}：' + (f'{why}站在墙边或家具里' if why else '走不通'))
+            else:
+                lines.append(f'✓ {p["title"]}·{fl["name"]} {name}（约 {steps * STEP:.0f} 尺）')
+    return bad, lines
+
+
+def check_all(want=None, plans=None):
+    if plans is None:
+        plans = json.loads((ROOT / 'maps' / 'floorplans.json').read_text(encoding='utf-8'))['plans']
+    ids = list(want) if want else list(plans)
+    bad, lines = 0, []
+    for pid in ids:
+        if pid not in plans:
+            raise SystemExit(f'没有这张平面图：{pid}（有 {"、".join(plans)}）')
+        b, rows = validate_plan(plans[pid])
+        bad += b
+        lines.extend(rows)
+    return bad, lines
+
+
+def main(argv=None):
+    bad, lines = check_all(sys.argv[1:] if argv is None else argv)
+    for line in lines:
+        print(line)
     sys.exit(1 if bad else 0)
 
 
