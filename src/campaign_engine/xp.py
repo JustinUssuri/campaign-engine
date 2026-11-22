@@ -76,6 +76,36 @@ def award(state, ctx, total, who, ents):
     return f'经验 {split}：' + '、'.join(parts)
 
 
+def _pending_upgrade_message(p, cid, who, state=None):
+    """经验达到 xp_next_level 且尚未场外升级/转卡时返回持续存档警告；未达线返回 None。"""
+    if not isinstance(p, dict):
+        return None
+    nxt = p.get('xp_next_level')
+    xp = p.get('xp')
+    if not isinstance(xp, int) or isinstance(xp, bool) or not isinstance(nxt, int) or isinstance(nxt, bool) or nxt <= 0 or xp < nxt:
+        return None
+    if p.get('apprentice') and nxt == STAGE_XP and p.get('gate'):
+        return f"{who} 经验 {xp} ≥ {STAGE_XP}：待核{p['gate']}（过了用 xp train {who} --stage；没过或未定照旧）"
+    if p.get('apprentice'):
+        return (f"{who} 经验 {xp} ≥ {nxt}：待场外转职业 1 级"
+                '（更新 characters/companions.md 与 state.yaml：去 apprentice/train、xp 归 0、xp_next_level 设 300）')
+    doc = 'characters/player.md' if state and cid == pov_id(state) else 'characters/companions.md'
+    return f"{who} 经验 {xp} ≥ {nxt}：待场外升级（更新 {doc} 与 state.characters.{cid} 的 level/xp_next_level）"
+
+
+def warnings(state, ents=None):
+    """持续存档警告：已到 xp_next_level 但尚未在 state/角色卡完成升级或转卡的角色。"""
+    chars = state.get('characters') or {}
+    if not chars:
+        return []
+    ents = entities() if ents is None else ents
+    out = []
+    for cid, p in chars.items():
+        if msg := _pending_upgrade_message(p, cid, name_of(cid, ents, state), state):
+            out.append(msg)
+    return out
+
+
 def threshold(p, cid, ctx, ents):
     nxt = p.get('xp_next_level')
     if not nxt or p['xp'] < nxt:

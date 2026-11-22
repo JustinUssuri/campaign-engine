@@ -173,7 +173,8 @@ def _warnings(state):
     if pc.get('current_form') == 'dragon' and sh.get('active'):
         out.append('current_form 为 dragon 但 shapechange.active 为 true')
     from .ages import missing_warnings  # HR-009：底卡写了年龄、ages.yaml 没登记
-    return out + budget_warnings(state) + scene_warnings(state) + missing_warnings() + item_warnings(state)
+    from .xp import warnings as xp_warnings
+    return out + budget_warnings(state) + scene_warnings(state) + missing_warnings() + item_warnings(state) + xp_warnings(state)
 
 
 def item_warnings(state):
