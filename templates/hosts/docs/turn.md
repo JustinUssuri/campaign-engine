@@ -42,11 +42,11 @@
 谁做过什么、知道什么、人在何处、物属于谁、价格、方向、时长与距离，以供给、工具读到的记录和现行设定为准。无记录不能直接证明不存在。底卡管稳定身份与性格，现状以 state 和勘误为准。方位与路线先核地图与已定路线，不凭传闻或一段耗时硬推全程。
 
 - **知情与受众。** 当面发话或实际听见的人写 `NPC判断（名字）：`。同一见证逐名合写 `NPC判断（甲、乙）：在旁听清……`，不同判断分写。旁人不会因在场自动听见私话；不当面写 `~名字`。供给省略的秘密不判知情，核实用 `recall 人物 --full`。
-- **事实、心境与关系。** 转告、信件、秘密、约定、打算、变更及了结记 `facts`，透露可发现秘密写 `secret: S-…`。留存感受写 `心境:`，身份变化写 `关系:`，了结写 `resolve`。每对人物心境按到期或化解管理，来历查 `relation view`。
+- **事实、心境与关系。** 转告、信件、秘密、变更及了结记 `facts`，透露可发现秘密写 `secret: S-…`。留存感受与短期念头写 `心境:`（优先短期，到期自消），身份变化写 `关系:`，了结写 `resolve`，来历查 `relation view`。
 - **新人物及现状。** 用 `turn more --new "npc-x=名字,别名"` 登记并自动建底卡与性格骨架；已有实体只加别名。稳定外貌、身份与本领用 `replace-in` 写入底卡，住处现职用 `npc_status`，去向用 `enter` / `leave`，首次报年龄用 `age`。
 - **新地点和话题。** 查 `look` 再登记，`loc-xxx@loc-城=名字,别名`、`topic-xxx=词,近义词`。
 - **物、交易与钱。** `items` 核库存与持有人，`equipment` 核穿戴。取得 `new-item`，穿脱与移动 `put` / `give`，`hold --why` 管随手持有，预算与成交 `price` + `buy` / `sell`。收支、欠款与应收走 `pay`、`debt`、`receivable`、`schedule`。
-- **承诺、定时与任务。** 托付用 `schedule delegate`，提醒用 `schedule remind`，惦记用 `schedule add --kind concern`，[定时结果](scheduled-results.md) 管回执与报告。`Q` 任务按 `quest discover / accept / progress / resolve` 推进，结项时按工具结果报经验。
+- **承诺、定时与任务。** 托付用 `schedule delegate`，约见与提醒用 `schedule remind`，[定时结果](scheduled-results.md) 管回执与报告。`Q` 任务按 `quest discover / accept / progress / resolve` 推进，结项时按工具结果报经验。
 
 ## 检定、推进与世界提示
 

@@ -2,10 +2,7 @@
 
 kind：once（到期一次）、clock（背景时钟：一条线几个到点 steps，到点列待办，主持逐步 done --step N；
 内容只写“查 gm/notes 某节某条”，秘密不抄进 state）、daily（每天，可带 at 时段）、tenday_end（每旬末）、monthly（哈普托斯月末）、
-every_n_days（每 N 天）、yearly（每年 Hammer 1）、
-concern（NPC 惦记，E1674 后：没定日子、但有人在乎的事——欠款、应收、托付、心愿。n 天没碰过、他和塔莉娅又碰得到
-（where 里两人都在；seen_at 只要塔莉娅在，托人带话；都不写＝捎信也到），就列成待办；提不提、怎么提由主持按他的性格定：提了 touch，结了 done，
-这回不提 defer。塔莉娅是一方的欠款、应收自动生成；about 指向的账目、任务结了自动撤）。
+every_n_days（每 N 天）、yearly（每年 Hammer 1）。（routine 与 concern 已退役，保留 schema 兼容旧快照。）
 effect（引擎执行）：pay（记账）、roll_pay（掷骰后记账）、cohort（狗头人孵化）、count（计数）、aging（过年长一岁：列出跨门槛的人，成待办）；
 没有 effect 的 once 到期后列为待办，主持 done / defer / end。
 看得到吗（E1548 分红进了回复）：塔莉娅在 seen_at（没有就用 where）范围里，且 who 有人在场（没有 who 不要求），
@@ -56,7 +53,7 @@ def occurrences(state, s, t0, t1):
     if s['kind'] == 'clock':  # done＝世界层子代理 agenda mark clock 办完的（留着占位，步号不变），不再到期
         return [(t1 if st['day'] < d0 else at_minutes(state, st['day'], '00:00'), i) for i, st in enumerate(s.get('steps') or [])
                 if not st.get('due') and not st.get('done') and (st['day'] < d0 or (d0 <= st['day'] <= d1 and t0 < at_minutes(state, st['day'], '00:00') <= t1))]
-    if s['kind'] in ('once', 'concern') and s.get('due_day') is not None and s['due_day'] < d0 and s.get('status') == 'active':
+    if s['kind'] == 'once' and s.get('due_day') is not None and s['due_day'] < d0 and s.get('status') == 'active':
         out.append((t1, d1))  # 早该到期还没处理的
     return out
 
@@ -89,41 +86,8 @@ def party(x, ents, state=None):
 
 
 def reconcile(state, ops, ctx):
-    """每回合动作算完后：①主角是一方、另一方是 NPC 的欠款和应收，没有惦记就自动生成；
-    ②about 指向的账目、任务已经没了，惦记撤销；③本回合动过 about 那笔（部分还款等），惦记算碰过。"""
-    from .config import pov_id
-    pid = pov_id(state)
-    ents = ctx.ents or entities()
-    S = sched(state)
-    led = state.get('ledger') or {}
-    alive = {x['id'] for k in ('debts', 'receivables') for x in led.get(k) or []} | \
-            {q.get('id') for q in state.get('quests') or []}
-    out = []
-    for sid, s in list(S.items()):
-        if s['kind'] == 'concern' and s.get('about') and s['about'] not in alive:
-            del S[sid]
-            out.append(f'{sid}：{s["about"]} 已结，惦记撤销')
-    touched = {o.get('id') for o in ops if o['op'] in ('debt', 'receivable')
-               or (o['op'] == 'quest' and o.get('action') in ('accept', 'progress', 'resolve'))}
-    covered = {s.get('about') for s in S.values() if s['kind'] == 'concern'}
-    for k, verb in (('debts', '欠款'), ('receivables', '应收')):
-        for x in led.get(k) or []:
-            a, b = party(x.get('from'), ents, state), party(x.get('to'), ents, state)
-            npc = b if a == pid else a if b == pid else None
-            if not npc or not npc.startswith('npc-') or x['id'] in covered:
-                continue
-            name = (ents.get(npc) or {}).get('names', [npc])[0]
-            sid = f'c-{x["id"]}'
-            S[sid] = {'kind': 'concern', 'status': 'active', 'since': ctx.event_id, 'who': [npc], 'about': x['id'], 'n': 10,
-                      'due_day': today(state) + 10,
-                      'what': f'{name}惦记{verb} {x["id"]}（{x.get("amount") or "金额未定"}；{x.get("note") or x.get("when") or ""}）'
-                              '——他会怎么提由主持按性格写进 what（schedule edit）'}
-            out.append(f'新惦记 {sid}（{name}，{x["id"]}）：同城当面才提的加 --where（schedule edit {sid} --where loc-…）')
-    for sid, s in S.items():
-        if s['kind'] == 'concern' and s.get('about') and s['about'] in touched:
-            touch(state, s, ctx)
-            out.append(f'{sid}：本回合动过 {s["about"]}，算碰过（下次第{s["due_day"]}天）')
-    return out
+    """concern 已退役，不再为欠款/应收镜像生成或触碰 concern 安排。"""
+    return []
 
 
 def touch(state, s, ctx):
@@ -279,9 +243,6 @@ def _process(state, t0, t1, op, ctx):
                     else:
                         ctx.pending.append(msg)
         if s['kind'] == 'concern':
-            if occurrences(state, s, t0, t1) and reachable(state, s, ents):
-                s['status'] = 'due'
-                out.append(f'惦记到点 {sid}：{s.get("what")}')
             continue
         for m, day in occurrences(state, s, t0, t1):
             if s.get('prepare') == 'world':
@@ -389,6 +350,8 @@ def schedule_op(state, op, ctx):
     if act == 'add':
         if op['kind'] == 'routine':
             raise SystemExit('作息表已退役。寻人线索查人物或地点，实际约见用一次性安排')
+        if op['kind'] == 'concern':
+            raise SystemExit('惦记（concern）已退役：有明确日期或委托用 schedule remind / delegate，近期念头写进 心境:')
         if sid in S:
             raise SystemExit(f'安排 {sid} 已有（改条款用 schedule edit）')
         s = {'kind': op['kind'], 'status': 'active', 'since': ctx.event_id}
@@ -421,13 +384,6 @@ def schedule_op(state, op, ctx):
             s['workdays'] = True
         if op['kind'] == 'clock':
             s['steps'] = parse_steps(op.get('step'))
-        if op['kind'] == 'concern':
-            if not (s.get('who') and s.get('what')):
-                raise SystemExit('concern 要写 --who 谁惦记 --what "惦记什么、他会怎么提（性格）" [--n 天 --where loc-… --about 账目/任务ID]')
-            s['n'] = s.get('n') or 10
-            s.setdefault('due_day', today(state) + s['n'])
-            if op.get('about'):
-                s['about'] = op['about']
         if s.get('prepare') or s.get('execution'):
             from .scheduled_results import validate_source, validate_steps
             validate_source(s)
@@ -540,11 +496,7 @@ def schedule_op(state, op, ctx):
             s.pop(k, None)
         return [f'{sid} 恢复']
     if act == 'touch':
-        if s['kind'] != 'concern':
-            raise SystemExit(f'{sid} 是 {s["kind"]}；touch 只用于惦记（concern）：他提了、或塔莉娅跟他说过了，但事没结。'
-                             '普通安排已办用 done，改期用 defer；不自动替选')
-        touch(state, s, ctx)
-        return [f'{sid} 提过了，下次第{s["due_day"]}天：{op.get("why") or ""}'.rstrip('：')]
+        raise SystemExit('惦记（concern）与 touch 已退役：普通安排已办用 done，改期用 defer，近期念头写进 心境:')
     if act == 'done' and s['kind'] == 'clock':
         steps = s.get('steps') or []
         due = [i for i, x in enumerate(steps) if x.get('due') and not x.get('done')]
@@ -572,10 +524,6 @@ def schedule_op(state, op, ctx):
         if s.get('business') and any(job.get('effect', {}).get('business_id') == sid and job.get('status') == 'active'
                                      for job in S.values()):
             raise SystemExit('先用smelt stop结束本经营的长雇及在制品，再结束经营委托')
-        led = state.get('ledger') or {}
-        if s['kind'] == 'concern' and s.get('about') in {x['id'] for k in ('debts', 'receivables') for x in led.get(k) or []}:
-            raise SystemExit(f'{sid} 惦记的账 {s["about"]} 还开着：先 debt settle|drop / receivable settle|drop {s["about"]}，'
-                             '惦记会自动撤（只 done 惦记，账还在，过几天又冒出来；E1967）')
         if s.get('business'):
             s.update(status='paused', business_closed=True)
         else:
@@ -615,7 +563,7 @@ def _require_future_checkpoint(state, source):
 def lines(state):
     out = []
     for sid, s in sched(state).items():
-        if s['kind'] == 'routine':
+        if s['kind'] in ('routine', 'concern'):
             continue
         nxt = s.get('due_day') or s.get('next_day') or next((x['day'] for x in s.get('steps') or [] if not x.get('due') and not x.get('done')), None)
         if 'checkpoint_next_at' in s:
@@ -640,6 +588,8 @@ def audit_rows(state):
             mode = '后台经营' if entry.get('business') else '后台准备'
         elif entry['kind'] == 'routine':
             mode = '作息核对（不自动移动）'
+        elif entry['kind'] == 'concern':
+            mode = '已退役（惦记）'
         else:
             mode = '提醒／待裁定'
         due = entry.get('checkpoint_next_at')
@@ -654,7 +604,8 @@ def audit_rows(state):
 
 
 def due_lines(state, *, scene_entities=None):
-    entries = [(sid, row) for sid, row in (state.get('schedule') or {}).items() if row.get('status') == 'due']
+    entries = [(sid, row) for sid, row in (state.get('schedule') or {}).items()
+               if row.get('status') == 'due' and row.get('kind') != 'concern']
     if scene_entities is not None:
         from .config import pov_id
         present = set(state['scene'].get('present_entity_ids') or ()) | {pov_id(state)}
@@ -675,8 +626,6 @@ def due_lines(state, *, scene_entities=None):
         if s['kind'] == 'clock':
             out += [f"{sid} 第{i + 1}步：{x['what']}（schedule done {sid} --step {i + 1}）"
                     for i, x in enumerate(s.get('steps') or []) if x.get('due') and not x.get('done')]
-        elif s['kind'] == 'concern':
-            out.append(f"惦记 {sid}：{s.get('what')}（他提了 touch {sid}／结了 done {sid}／这回不提 defer {sid} --due-day N）")
         else:
             line = f"{sid}：{s.get('what')}" + ('（' + '；'.join(s['report']) + '）' if s.get('report') else '')
             if s.get('player_reminder'):

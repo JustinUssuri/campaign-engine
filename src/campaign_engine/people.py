@@ -1,13 +1,12 @@
-"""人物：关系、心里、未了、上次（计划 maintenance/refactor-plan-v4-world-emotion.md 第 4 节；2026-10-17 玩家定）。
+"""人物：关系、心里、上次（计划 maintenance/refactor-plan-v4-world-emotion.md 第 4 节；2026-10-17 玩家定）。
 
 放哪一层只问一句：换一个人，他还会这样吗？会——性格（底卡）；只对她、因为他怎么看她——心里；两人是什么身份——关系。
   关系  sessions/relations.yaml：{npc: {对象: {关系: [{角色, 起, 止}], 来历: [{事, 出处}], 生效}}}，一对人，事件发生时改
-  心里  事实账本 kind 心境（谁对谁、感受、强弱、持续 短|长、到期、怎样算化解），单向；短的会过期，长的到化解；每对最多 4 条
-  未了  现成的：约定、打算类事实，惦记（安排里的 concern），牵到他的进行中任务
+  心里  事实账本 kind 心境（谁对谁、感受、强弱、持续 短|长、到期、怎样算化解），单向；短的会过期，长的到化解；无条数上限
   上次  最近一次跟她来往（日志现算），隔了一天以上才给
 谁写：主持当回合写（载荷 心境: / 关系: / facts 的 resolve）；漏的由增量人物复核（子代理 people-keeper）从裁决里补，
 每条引用他在场或有 NPC判断的事件，引擎核对。引擎自动标“可能是里程碑”的回合排进队列，过一天交给整理。
-看得见的改动（关系、来历、约定、现状、说开了的心里）记进 sessions/people-log.jsonl，维护时自己审（relation review）。"""
+看得见的改动（关系、来历、说开了的心里、现状）记进 sessions/people-log.jsonl，维护时自己审（relation review）。"""
 import json
 import hashlib
 import os
@@ -23,7 +22,6 @@ RELATIONS = ROOT / 'sessions' / 'relations.yaml'
 PLOG = ROOT / 'sessions' / 'people-log.jsonl'
 QUEUE = ROOT / 'sessions' / 'people-queue.jsonl'
 DUR = {'轻': 3, '中': 15, '重': 30}   # 短的心里默认几天到期
-CAP = 4                               # 每对人（谁对谁）同时最多几条心里
 NEED = 5                              # 有他反应的回合累计到几个，自动排进整理建关系
 REL_WORDS = re.compile(r'表白|相好|相恋|在一起|拜师|收徒|结拜|吵翻|绝交|背叛|和好|原谅|求婚|分手|搬走|同住|搬进|'
                        r'救了|救命|托付|发誓|起誓|翻脸|决裂')
@@ -151,7 +149,7 @@ def relation_payload(items, eid, ents, rels):
 
 # ---------- 心里 ----------
 def mood_ops(state, items, eid, ents, L, now, by='主持', src=None):
-    """载荷“心境:”（或整理的 心境 项）→ 事实操作：add（kind 心境，只给本人）＋ 超过每对 4 条时挤掉最弱、最旧的（resolve）。"""
+    """载荷“心境:”（或整理的 心境 项）→ 事实操作：add（kind 心境，只给本人）。"""
     from .mechanics import hhmm
     from .clock import split_clock
     if items in (None, '', '无'):
@@ -182,43 +180,16 @@ def mood_ops(state, items, eid, ents, L, now, by='主持', src=None):
         if it.get('说开了'):  # 他说出口了、她看出来了：知情人加上她
             op['knowers'][pid] = '亲口'
         out.append(op)
-    pid = pov_id(state)
-    rank = {'轻': 0, '中': 1, '重': 2}
-    for holder, to in dict.fromkeys((o['about'][0], o['toward']) for o in out if o['op'] == 'add'):
-        live = [(rank.get(f.strength or '轻', 0), int(re.sub(r'\D', '', f.src) or 0), f.id) for f in L.facts.values()
-                if f.kind == '心境' and f.active(now, state) and holder in f.about and (f.toward or pid) == to]
-        live += [(rank[o['strength']], 10 ** 9 + i, o['id']) for i, o in enumerate(out)
-                 if o['op'] == 'add' and o['about'] == [holder] and o['toward'] == to]
-        for _r, _age, fid in sorted(live)[:max(0, len(live) - CAP)]:  # 最弱的先走，一样弱的旧的先走
-            out.append({'op': 'resolve', 'fact': fid, 'how': f'挤掉（每对最多 {CAP} 条，{by}）'})
     return out
 
 
 def active_moods(state, L, holder, now):
-    rank = {'长': 0, '短': 1}
+    rank = {'短': 0, '长': 1}
     live = [f for f in L.facts.values() if f.kind == '心境' and holder in f.about and f.active(now, state)]
-    return sorted(live, key=lambda f: (rank.get(f.lasting or '短', 1), -int(re.sub(r'\D', '', f.src) or 0)))
+    return sorted(live, key=lambda f: (rank.get(f.lasting or '短', 0), -int(re.sub(r'\D', '', f.src) or 0)))
 
 
-# ---------- 未了、上次 ----------
-def open_threads(state, L, nid, ents):
-    from .knowledge import auto_tags
-    out = []
-    for f in L.facts.values():
-        if f.kind in ('约定', '打算') and f.active() and f.level == 1:
-            ks = {w for w, (how, _via, _src) in L.knowers.get(f.id, {}).items() if how != '听说'}  # 听说的不是他的事
-            pid = pov_id(state)
-            people = set(f.about) | ks
-            if nid in people and (pid in people):
-                out.append(f'{f.value}（{f.src}）')
-    for sid, s in (state.get('schedule') or {}).items():
-        if s.get('kind') == 'concern' and s.get('status') in ('active', 'due') and nid in (s.get('who') or []):
-            out.append(f"{str(s.get('what') or sid)[:50]}（惦记）")
-    for q in state.get('quests') or []:
-        if q.get('status') in ('open', 'in_progress', 'active', 'accepted', 'research') and \
-                nid in auto_tags({'x': json.dumps(q, ensure_ascii=False)}, ents):
-            out.append(f"{q['id']} {q.get('title', '')}")
-    return out
+# ---------- 上次 ----------
 
 
 def last_contact(nid, events, ents):
@@ -317,14 +288,12 @@ def npc_lines(state, L, nid, ents, events, others=()):
         r2, _x, _y = pair(rels, nid, o)
         if r2 and r2.get('生效', True) and roles_now(r2):
             out[-1] += f"；和{name(ents, o)}：" + '、'.join(r['角色'] for r in roles_now(r2))
-    moods = active_moods(state, L, nid, now)[:3]
+    moods = active_moods(state, L, nid, now)
     if moods:
         pid = pov_id(state)
         out.append('【心里】' + '；'.join(
             f"{'对' + name(ents, f.toward) + '：' if (f.toward or pid) != pid else ''}{f.value}"
             f"（{f.strength or '轻'}·{f.lasting or '短'}，{f.src}）" for f in moods))
-    threads = open_threads(state, L, nid, ents)[:3]
-    out.extend(f'【未了】{t}' for t in threads)
     run = encounter(nid, events, ents)
     if run and (now - (run[-1].get('elapsed_to') or 0) > 1440 or
                 (before_context(run[-1]['id']) and nid not in (state['scene'].get('present_entity_ids') or []))):
@@ -426,7 +395,7 @@ def card_line(nid):
 
 
 def view(state, nid, init=False, since=None):
-    """relation view npc-x [--init]：他的性格、关系、心里、未了、排着的，和这段时间他在场的回合（他的 NPC判断）。
+    """relation view npc-x [--init]：他的性格、关系、心里、排着的，和这段时间他在场的回合（他的 NPC判断）。
     --init：首次补写用——从全部记录里挑候选事件（初次出场、约定和秘密、关系词、牵到他的任务）。"""
     from . import facts as F
     from .store import read_events
@@ -445,7 +414,6 @@ def view(state, nid, init=False, since=None):
            '来历：' + ('；'.join(f"{x['事']}（{x['出处']}）" for x in (rec or {}).get('来历') or []) or '没记'),
            '心里（还作数的）：' + ('；'.join(f'{f.id} {f.value}（对{name(ents, f.toward or pid)}，{f.strength}·{f.lasting}，{f.src}）'
                                        for f in active_moods(state, L, nid, now)) or '无'),
-           '未了：' + ('；'.join(open_threads(state, L, nid, ents)) or '无'),
            '排着：' + ('；'.join(f"{r['id']} {r['why']}（{r['event']}）" for r in queue_open() if r['npc'] == nid) or '无')]
     if init:
         first = next((e for e in events if nid in judged(e, ents) or nid in (e.get('tags') or [])), None)
@@ -488,11 +456,9 @@ def add(state, text, first=False):
     """relation add <<yaml：人物整理补记。列表，每项一种：
       - 心境: 感受 / 谁 / 对? / 强? / 持续? / 化解? / 说开了? / 出处
       - learn: 秘密ID / 谁 / how? / 出处          （他知道了塔莉娅的哪条秘密；在场听到的普通事从在场算，不补）
-      - 约定: 内容 / 谁 / 对? / 出处               （打算 同样写法，只有他自己知道）
       - 关系: {加: 角色 | 止: 角色} / 谁 / 对? / 出处
       - 来历: 一句话 / 谁 / 对? / 出处
       - 现状: {home|work: …} / 谁 / 出处
-      - 惦记: 惦记什么、他会怎么提 / 谁 / 日子: 第几天 / 出处
       - resolve: 事实ID / how / 出处
     每条的出处必须是他在场或有 NPC判断的事件。全部合格才写。"""
     allowed_people()
@@ -509,7 +475,7 @@ def add(state, text, first=False):
     by_id = {e['id']: e for e in events}
     L = F.ledger(state)
     rels = relations()
-    backfill, logs, status, concerns = {}, [], {}, {}
+    backfill, logs, status = {}, [], {}
     applied_path = ROOT / 'sessions' / 'people-applied.json'
     applied = json.loads(read_text(applied_path) or '{}')
     pending_keys = []
@@ -522,9 +488,9 @@ def add(state, text, first=False):
         if op_key in applied or op_key in pending_keys:
             continue
         pending_keys.append(op_key)
-        kind = next((k for k in ('心境', 'learn', '约定', '打算', '关系', '来历', '现状', '惦记', 'resolve') if k in it), None)
+        kind = next((k for k in ('心境', 'learn', '关系', '来历', '现状', 'resolve') if k in it), None)
         if kind is None:
-            raise SystemExit(f'每项以 心境 / learn / 约定 / 打算 / 关系 / 来历 / 现状 / 惦记 / resolve 开头：{it!r}')
+            raise SystemExit(f'每项以 心境 / learn / 关系 / 来历 / 现状 / resolve 开头：{it!r}')
         nid = who_id(it.get('谁') or '', ents) if kind != 'resolve' else None
         if kind == 'resolve':
             fid = str(it['resolve'])
@@ -551,15 +517,6 @@ def add(state, text, first=False):
             if L.facts[fid].kind != '秘密' and not L.facts[fid].secret:
                 raise SystemExit(f'learn 只补秘密：{fid} 是普通事实——他在场听到的从在场算，不用补')
             backfill.setdefault(src, []).append({'op': 'learn', 'fact': fid, 'who': nid, 'how': it.get('how') or '在场'})
-        elif kind in ('约定', '打算'):
-            from .config import pov_name
-            to = who_id(it.get('对') or pov_name(state, ents), ents, '对', state=state)
-            fid = f"{'y' if kind == '约定' else 'd'}{src[1:]}-{op_key[:16]}"
-            ks = {nid: '亲口', to: '亲口'} if kind == '约定' else {nid: '本人'}
-            backfill.setdefault(src, []).append({'op': 'add', 'id': fid, 'value': str(it[kind]), 'kind': kind,
-                                                 'vis': '私下', 'about': [nid, to], 'knowers': ks})
-            if kind == '约定':
-                logs.append({'kind': '约定', 'npc': nid, 'to': to, 'what': str(it[kind]), 'src': src, 'by': '整理'})
         elif kind in ('关系', '来历'):
             from .config import pov_name
             to = who_id(it.get('对') or pov_name(state, ents), ents, '对', state=state)
@@ -579,13 +536,6 @@ def add(state, text, first=False):
                     raise SystemExit('旧事件不能覆盖较新的现状；请核对最新事件')
                 status.setdefault(nid, {})[k] = f'{v}（{src}）' 
             logs.append({'kind': '现状', 'npc': nid, 'what': json.dumps(it['现状'], ensure_ascii=False), 'src': src, 'by': '整理'})
-        elif kind == '惦记':
-            if not str(it.get('日子') or '').isdigit():
-                raise SystemExit('惦记 写 日子（第几天提，数字）')
-            cid = f"c-{nid[4:]}-{src[1:]}-{op_key[:16]}"
-
-            concerns[cid] = {'kind': 'concern', 'status': 'active', 'since': src,
-                                                   'what': str(it['惦记']), 'who': [nid], 'n': 10, 'due_day': int(it['日子'])}
     files = {}
 
     def stage(path, text):
@@ -598,17 +548,14 @@ def add(state, text, first=False):
                 json.dumps({'src': s, 'by': '整理', 'ops': ops}, ensure_ascii=False) + '\n' for s, ops in backfill.items()))
         if any(x['kind'] == '关系' for x in logs):
             stage(RELATIONS, yaml.safe_dump(rels, allow_unicode=True, sort_keys=False, width=1000))
-        if status or concerns:
+        if status:
             st = load()
-            if status:
-                from .schema import npc_status_fields
-                allowed = npc_status_fields(st)
-                if any(set(fields) - set(allowed) for fields in status.values()):
-                    raise SystemExit(f'现状字段已变更，请按 {"/".join(allowed)} 重新提交')
-                for nid, kv in status.items():
-                    st.setdefault('npc_status', {}).setdefault(nid, {}).update(kv)
-            for sid, s in concerns.items():
-                st.setdefault('schedule', {})[sid] = s
+            from .schema import npc_status_fields
+            allowed = npc_status_fields(st)
+            if any(set(fields) - set(allowed) for fields in status.values()):
+                raise SystemExit(f'现状字段已变更，请按 {"/".join(allowed)} 重新提交')
+            for nid, kv in status.items():
+                st.setdefault('npc_status', {}).setdefault(nid, {}).update(kv)
             stage(ROOT / 'state.yaml', yaml.safe_dump(st, allow_unicode=True, sort_keys=False, width=1000))
         if logs:
             stage(PLOG, (read_text(PLOG) if PLOG.exists() else '') + ''.join(

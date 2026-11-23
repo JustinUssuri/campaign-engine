@@ -58,11 +58,11 @@ def stale_unseen_files(state):
 
 
 def overdue(state, days=30):
-    """过期超过 days 天还开着的一次性安排、到了点没处理的惦记（惦记 active＝还等他和塔莉娅碰得到，不算过期）。"""
+    """过期超过 days 天还开着的一次性安排。"""
     from .clock import split_clock
     day = split_clock(state, state['scene']['in_world_time']['elapsed_minutes_from_opening'])[0]
     return [f"{sid}（{s['kind']}，第{s['due_day']}天）" for sid, s in (state.get('schedule') or {}).items()
-            if (s.get('kind') == 'once' and s.get('status') in ('active', 'due') or s.get('kind') == 'concern' and s.get('status') == 'due')
+            if s.get('kind') == 'once' and s.get('status') in ('active', 'due')
             and s.get('due_day') is not None and s['due_day'] < day - days]
 
 
@@ -149,7 +149,7 @@ def report(state, rebuild=False):
 
 def world_people(state):
     """v4 世界层和人物：只报数（幕后内容不给玩家看）。"""
-    from . import agenda as WQ, people as PP
+    from . import agenda as WQ, facts as F, people as PP
     from .store import read_events
     out = []
     w = WQ.world()
@@ -173,6 +173,14 @@ def world_people(state):
     missing = [PP.name(ents, k) for k, n in sorted(cnt.items(), key=lambda kv: -kv[1])
                if n >= PP.NEED and not PP.pair(rels, k, pid)[0]]
     out.append(f'人物：两旬内来往满 {PP.NEED} 回却没记关系的 {len(missing)}：' + ('、'.join(missing[:12]) or '无'))
+    long_moods = {}
+    for f in F.ledger(state).facts.values():
+        if f.kind == '心境' and f.lasting == '长' and f.active(now, state):
+            for h in f.about:
+                long_moods[h] = long_moods.get(h, 0) + 1
+    crowded = [f'{PP.name(ents, k)}({n})' for k, n in sorted(long_moods.items(), key=lambda kv: -kv[1]) if n > 5]
+    if crowded:
+        out.append('长心境偏多（>5 条，核对已翻篇的 resolve）：' + '、'.join(crowded[:12]))
     out.append(f'人物整理排着 {len(PP.queue_open())} 条；relation review 待审 {len(PP.pending_reviews())} 条')
     return out
 

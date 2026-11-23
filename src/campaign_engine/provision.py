@@ -132,6 +132,22 @@ def _garrison_supply_line(state, sc, npcs, prompt, terms):
     return None
 
 
+def _npc_ledger_lines(state, nid, pid, ents):
+    """直接从 state.ledger 读取未结欠款/应收，不在 schedule 同步镜像 concern。"""
+    led = state.get('ledger') or {}
+    out = []
+    for k, label in (('debts', '欠款'), ('receivables', '应收')):
+        for x in led.get(k) or ():
+            a, b = SC.party(x.get('from'), ents, state), SC.party(x.get('to'), ents, state)
+            if {a, b} != {pid, nid}:
+                continue
+            amt = x.get('amount') or '金额未定'
+            detail = x.get('note') or x.get('when') or ''
+            tail = f'（{detail}）' if detail else ''
+            out.append(f'【{label}】{x["id"]} {x.get("from")}→{x.get("to")} {amt}{tail}')
+    return out
+
+
 def supply(state, text=''):
     """无状态、幂等、约 500–1,500 字的当前场面快照。→ (文本, {npcs, topics})。"""
     from . import agenda as WQ, billing, effects as EF, equipment as EQ, opportunities as OP, travel as JV
@@ -194,8 +210,10 @@ def supply(state, text=''):
             for row in PP.npc_lines(state, L, nid, ents, events, npcs):
                 if row.startswith('【关系】还没记'):
                     continue
-                if row.startswith(('【关系】', '【心里】', '【未了】')):
+                if row.startswith(('【关系】', '【心里】')):
                     bits.append(clean(row))
+            for row in _npc_ledger_lines(state, nid, pid, ents):
+                bits.append(clean(row))
             if pers := PS.brief(nid):
                 bits.append('性格:' + clean(pers))
             if sec := secret_compact(L, nid, state, ents):
