@@ -526,9 +526,12 @@ def dispatch(state, args):
     if action == 'prepare':
         if getattr(args, 'npc', None) and getattr(args, 'topic', None):
             nid = resolve(args.npc, entities()) or args.npc
+            view = request_view(state, {'parent_session': session_id()})
+            if nid not in ((view.get('scene') or {}).get('present_entity_ids') or []):
+                raise SystemExit(f'{nid} 尚未进场，请先 turn do enter/via 再 task prepare')
             key = 'answer-' + _hash([nid, args.topic])
             task = {'key': key, 'revision': _hash([state['last_applied_event'], args.topic]),
-                    'scene': scene_snapshot(state), 'role': '世界', 'urgent': True, 'origin': 'request',
+                    'scene': scene_snapshot(view), 'role': '世界', 'urgent': True, 'origin': 'request',
                     'npc': nid, 'topic': args.topic, 'as_of_event': state['last_applied_event'],
                     'text': f'答 {nid}，只答原话题：{args.topic}'}
             bundle = context_bundle(state, nid)
