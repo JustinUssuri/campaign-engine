@@ -125,6 +125,10 @@ def parse_block(body, src):
     card['cr'] = m.group(1) if m else None
     m = re.search(r'\b(Tiny|Small|Medium|Large|Huge|Gargantuan)\b', flat[:160])
     card['体型'] = G.EN_SIZE[m.group(1).lower()] if m else None
+    from . import tokens as TK
+    tm = re.search(r'\b(?:Tiny|Small|Medium|Large|Huge|Gargantuan)\s+(?:or\s+(?:Tiny|Small|Medium|Large|Huge|Gargantuan)\s+)?([A-Za-z]+)', flat[:160])
+    if tm and tm.group(1).lower() in TK.CREATURE_TYPES:
+        card['生物类型'] = tm.group(1).lower()
     m = re.search(r'\bSpeed (\d+) ft\.((?:,? (?:Burrow|Climb|Fly|Swim) \d+ ft\.(?: \(hover\))?)*)', flat)
     if m:
         card['速度'] = {'走': int(m.group(1)), **{MODES[k.lower()]: int(v) for k, v, _ in
@@ -239,6 +243,7 @@ def new_entry(state, eid, name, side, card):
             '次数': dict(ch.get('uses') or card.get('次数') or {}), '短休': card.get('短休') or {}, 'conds': [], 'out': None,
             'cr': card.get('cr'), '攻击次数': card.get('攻击次数'), '体型': card.get('体型'), '速度': card.get('速度'),
             '悬停': bool(card.get('悬停')), '飞掠': bool(card.get('飞掠')), '本事': card.get('本事') or {},
+            **({'生物类型': card['生物类型']} if card.get('生物类型') else {}),
             **({'力量': card['力量']} if '力量' in card else {}),
             **({'卡名': card['卡名']} if card.get('卡名') else {})}  # SRD 卡名：fight end 照它的宝藏栏算身上的钱
 
@@ -2216,6 +2221,10 @@ def map_json(st, old):
     d['round'] = cb.get('round') if cb.get('active') else None
     ps = cb.get('positions') or {}
     tokens = []
+    from . import tokens as TK
+    pid = pov_id(st)
+    cur_form = str(pc(st).get('current_form') or '')
+    pc_ct = form_card(st).get('生物类型') or ('dragon' if cur_form == 'dragon' else 'humanoid' if cur_form in ('elf', '打手') else '')
     for e in cb.get('initiative_order') or []:
         if e['id'] not in ps:
             continue
@@ -2227,9 +2236,19 @@ def map_json(st, old):
         conds = '、'.join(c['name'] for c in e.get('conds') or [])
         cell, alt = G.flat(ps[e['id']])
         tail = re.search(r'\d+$', e['name'])
+        is_pc = e['id'] == pid
+        avatar = TK.resolve_avatar(
+            ROOT,
+            actor_id=e['id'],
+            form=cur_form if is_pc else '',
+            card_name=cur_form if is_pc else (e.get('卡名') or ''),
+            name=e['name'],
+            creature_type=pc_ct if is_pc else (e.get('生物类型') or ''),
+        )
         tokens.append({'id': e['id'], 'name': e['name'], 'short': e['name'][:1] + (tail.group(0) if tail else ''),
                        'cell': cell, 'size': G.squares(size_of(st, e)), **({'alt': alt} if alt else {}),
-                       'side': 'pc' if e['id'] == pov_id(st) else 'ally' if e['side'] == '我方' else 'enemy',
+                       **({'avatar': avatar} if avatar else {}),
+                       'side': 'pc' if is_pc else 'ally' if e['side'] == '我方' else 'enemy',
                        'status': status + (f'，{conds}' if conds else '')})
     t = st['scene']['in_world_time']
     clock = st.get('_clock') or ''

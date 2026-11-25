@@ -382,17 +382,33 @@ function draw(d) {
   for (let x = 0; x < d.cols; x++) el("text", { x: PAD + x * C + C / 2, y: PAD - 9, "text-anchor": "middle", class: "coord" }, svg).textContent = colName(x);
   for (let y = 0; y < d.rows; y++) el("text", { x: PAD - 8, y: PAD + y * C + C / 2 + 4, "text-anchor": "end", class: "coord" }, svg).textContent = y + 1;
 
-  for (const t of d.tokens || []) {
+  for (let tokIdx = 0; tokIdx < (d.tokens || []).length; tokIdx++) {
+    const t = d.tokens[tokIdx];
     const n = t.size || 1, p0 = parse(t.cell), cx = PAD + p0.x * C + n * C / 2, cy = PAD + p0.y * C + n * C / 2;
-    if (n > 1) el("rect", { x: PAD + p0.x * C + 2, y: PAD + p0.y * C + 2, width: n * C - 4, height: n * C - 4, rx: 8, fill: "none", stroke: colors[t.side] || "#b7a7cd", "stroke-width": 2, "stroke-dasharray": "5 4" }, svg);
+    const tokR = n > 1 ? Math.min(n * C * 0.44, C * 0.85) : 18;
+    const tokCy = cy - 3;
+    const sideCol = colors[t.side] || "#b7a7cd";
+    if (n > 1) el("rect", { x: PAD + p0.x * C + 2, y: PAD + p0.y * C + 2, width: n * C - 4, height: n * C - 4, rx: 8, fill: "none", stroke: sideCol, "stroke-width": 2, "stroke-dasharray": "5 4" }, svg);
     const grp = el("g", { class: "tok" }, svg);
-    el("circle", { cx, cy: cy - 3, r: 18, fill: "rgba(0,0,0,0.45)" }, grp);
-    el("circle", { cx, cy: cy - 4, r: 17, fill: colors[t.side] || "#b7a7cd", stroke: t.side === "enemy" ? "#4a1416" : "#111", "stroke-width": 2.5 }, grp);
-    el("text", { x: cx, y: cy + 1, "text-anchor": "middle" }, grp).textContent = t.short;
+    el("circle", { cx, cy: tokCy + 2, r: tokR + 1.5, fill: "rgba(0,0,0,0.52)" }, grp);
+    el("circle", { cx, cy: tokCy, r: tokR, fill: sideCol, stroke: t.side === "enemy" ? "#4a1416" : "#111", "stroke-width": n > 1 ? 3 : 2.5 }, grp);
+    el("text", { x: cx, y: tokCy + 5, "text-anchor": "middle" }, grp).textContent = t.short;
+    if (t.avatar) {
+      const clipId = `tokclip-${tokIdx}`;
+      const cp = el("clipPath", { id: clipId }, defs);
+      el("circle", { cx, cy: tokCy, r: tokR - 1.5 }, cp);
+      el("image", {
+        href: t.avatar, x: cx - tokR, y: tokCy - tokR, width: tokR * 2, height: tokR * 2,
+        preserveAspectRatio: "xMidYMid slice", "clip-path": `url(#${clipId})`
+      }, grp);
+      el("circle", { cx, cy: tokCy, r: tokR - 0.5, fill: "none", stroke: "#111", "stroke-width": 1.2 }, grp);
+      el("circle", { cx, cy: tokCy, r: tokR, fill: "none", stroke: sideCol, "stroke-width": n > 1 ? 3.2 : 2.5 }, grp);
+    }
     const labelText = t.name + (t.alt ? ` ↑${t.alt}尺` : "");
     const pillW = Math.max(28, labelText.length * 10 + 10);
-    el("rect", { x: cx - pillW / 2, y: cy + 13, width: pillW, height: 15, rx: 4, class: "pill" }, grp);
-    el("text", { x: cx, y: cy + 24, "text-anchor": "middle", class: "lbl" }, grp).textContent = labelText;
+    const pillY = tokCy + tokR - 1;
+    el("rect", { x: cx - pillW / 2, y: pillY, width: pillW, height: 15, rx: 4, class: "pill" }, grp);
+    el("text", { x: cx, y: pillY + 11, "text-anchor": "middle", class: "lbl" }, grp).textContent = labelText;
   }
 
   for (let y = 0; y < d.rows; y++) for (let x = 0; x < d.cols; x++) {
@@ -410,7 +426,11 @@ function draw(d) {
   roster.innerHTML = "";
   for (const t of d.tokens || []) {
     const li = document.createElement("li");
-    li.innerHTML = `<svg viewBox="0 0 30 30" width="30" height="30" style="min-width:0"><circle cx="15" cy="15" r="12" fill="${colors[t.side] || "#b7a7cd"}"/><text x="15" y="20" text-anchor="middle" style="font:700 13px var(--body);fill:#111">${t.short}</text></svg><span>${t.name}<small>${t.status || ""}</small></span><span class="pos">${t.cell}${t.alt ? " ↑" + t.alt : ""}</span>`;
+    const sideCol = colors[t.side] || "#b7a7cd";
+    const icon = t.avatar
+      ? `<img src="${t.avatar}" alt="${t.name}" width="28" height="28" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:2px solid ${sideCol};display:block">`
+      : `<svg viewBox="0 0 30 30" width="30" height="30" style="min-width:0"><circle cx="15" cy="15" r="12" fill="${sideCol}"/><text x="15" y="20" text-anchor="middle" style="font:700 13px var(--body);fill:#111">${t.short}</text></svg>`;
+    li.innerHTML = `${icon}<span>${t.name}<small>${t.status || ""}</small></span><span class="pos">${t.cell}${t.alt ? " ↑" + t.alt : ""}</span>`;
     roster.appendChild(li);
   }
   for (const o of d.offmap || []) {

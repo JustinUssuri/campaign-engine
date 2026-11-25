@@ -938,6 +938,19 @@ def battle_set(raw_text, *, vtt_path=None, image_path=None, floor_id=None, layer
         vtt_doc = dd2vtt.build_vtt(merged_spec)
 
     d.update({k: v for k, v in patch.items() if k in ('scene', 'terrain', 'legend', 'note', 'offmap', 'cols', 'rows', 'tokens')})
+    if 'tokens' in patch:
+        from . import tokens as TK
+        resolved = []
+        for t in d.get('tokens') or []:
+            item = dict(t)
+            if not item.get('avatar'):
+                av = TK.resolve_avatar(root, actor_id=item.get('id') or '', form=item.get('form') or '',
+                                       card_name=item.get('kind') or '', name=item.get('name') or '',
+                                       creature_type=item.get('type') or '')
+                if av:
+                    item['avatar'] = av
+            resolved.append(item)
+        d['tokens'] = resolved
     if vtt_doc is not None:
         vtt_meta = _write_vtt_bundle(root, vtt_doc)
         d['vtt'] = vtt_meta
