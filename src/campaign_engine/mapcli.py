@@ -16,8 +16,7 @@ from pathlib import Path
 
 import yaml
 
-from . import floorcheck
-from . import mapgen
+from . import dd2vtt, floorcheck, mapgen
 from .store import cached, read_text
 
 CACHE = mapgen.ROOT / '.cache' / 'map-graph.json'
@@ -759,37 +758,124 @@ def read_patch(raw_text, label):
     return data
 
 
-def battle_cmd(clear=False):
+def _battle_vtt_path():
+    return POSITIONS.parent / 'battle.dd2vtt'
+
+
+def _load_json_safe(path: Path):
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text(encoding='utf-8'))
+    except ValueError:
+        return None
+
+
+def _write_vtt_bundle(root: Path, vtt_doc: dict):
+    vtt_path = _battle_vtt_path()
+    vtt_path.parent.mkdir(parents=True, exist_ok=True)
+    mapgen.write_map_file(vtt_path, json.dumps(vtt_doc, ensure_ascii=False, indent=1) + '\n')
+    bg_url = dd2vtt.extract_bg(root, vtt_doc)
+    return dd2vtt.vtt_meta(vtt_doc, bg_url)
+
+
+def battle_cmd(clear=False, export_path=None, open_door=None, close_door=None):
+    root = POSITIONS.parent.parent
+    vtt_path = _battle_vtt_path()
+    if export_path:
+        vtt_doc = _load_json_safe(vtt_path)
+        if not vtt_doc:
+            raise SystemExit('maps/battle.dd2vtt 尚未生成，先用 map battle-set 生成或导入')
+        pos_doc = _load_json_safe(POSITIONS) or {}
+        vtt_doc = dd2vtt.sync_portals_in_vtt(vtt_doc, (pos_doc.get('vtt') or {}).get('portals'))
+        out_p = Path(export_path).expanduser()
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        mapgen.write_map_file(out_p, json.dumps(vtt_doc, ensure_ascii=False, indent=1) + '\n')
+        return f'已导出标准 .dd2vtt：{out_p}'
+    if open_door is not None or close_door is not None:
+        st = yaml.safe_load((mapgen.ROOT / 'state.yaml').read_text(encoding='utf-8')) or {}
+        if (st.get('combat') or {}).get('active'):
+            raise SystemExit('战斗中开关门请用 turn do door 编号 open|close')
+        d = _load_json_safe(POSITIONS)
+        if not d or not (d.get('vtt') or {}).get('portals'):
+            raise SystemExit('当前战场地图没有登记门（portals）')
+        idx = int(open_door) if open_door is not None else int(close_door or 0)
+        closed = open_door is None
+        portals = d['vtt']['portals']
+        hit = next((p for p in portals if int(p.get('index', 0)) == idx), None)
+        if not hit:
+            raise SystemExit(f'找不到 #{idx} 门（共有 {len(portals)} 扇）')
+        hit['closed'] = closed
+        vtt_doc = _load_json_safe(vtt_path)
+        if vtt_doc:
+            vtt_doc = dd2vtt.sync_portals_in_vtt(vtt_doc, portals)
+            mapgen.write_map_file(vtt_path, json.dumps(vtt_doc, ensure_ascii=False, indent=1) + '\n')
+        mapgen.write_map_file(POSITIONS, json.dumps(d, ensure_ascii=False, indent=1) + '\n')
+        return f"#{idx} 门已{'关闭' if closed else '打开'}"
     if clear:
         st = yaml.safe_load((mapgen.ROOT / 'state.yaml').read_text(encoding='utf-8')) or {}
         if (st.get('combat') or {}).get('active'):
             raise SystemExit('当前正在战斗中，不能清空战场地图')
         scene = (st.get('scene') or {}).get('location_description') or (st.get('scene') or {}).get('location_id') or '未进入战斗'
-        d = {'scale': 5, 'scene': scene, 'round': None, 'time': '未进入战斗', 'tokens': [], 'cols': 12, 'rows': 12}
+        vtt_doc = dd2vtt.build_vtt({'scene': scene, 'cols': 12, 'rows': 12, 'theme': 'stone', 'ambient': 'day'})
+        vtt_meta = _write_vtt_bundle(root, vtt_doc)
+        d = {'scale': 5, 'scene': scene, 'round': None, 'time': '未进入战斗', 'tokens': [],
+             'cols': 12, 'rows': 12, 'vtt': vtt_meta}
         mapgen.write_map_file(POSITIONS, json.dumps(d, ensure_ascii=False, indent=1) + '\n')
-        return f'已清空 maps/positions.json（当前场景：{scene}）'
+        return f'已清空 maps/positions.json 并重置 maps/battle.dd2vtt（当前场景：{scene}）'
     if not POSITIONS.exists():
         return 'maps/positions.json 尚未生成'
     d = json.loads(POSITIONS.read_text(encoding='utf-8'))
     toks = '、'.join(f"{t['name']}@{t['cell']}" + (f"↑{t['alt']}" if t.get('alt') else '') for t in d.get('tokens') or []) or '无'
     terr = '、'.join(f"{k}({len(v)})" for k, v in (d.get('terrain') or {}).items() if v) or '无'
+    v = d.get('vtt') or {}
+    vtt_line = ''
+    if v:
+        doors = '、'.join(f"#{p.get('index', i + 1)}({'关' if p.get('closed', True) else '开'})"
+                          for i, p in enumerate(v.get('portals') or [])) or '无'
+        vtt_line = (f"\n  dd2vtt：{v.get('file', 'maps/battle.dd2vtt')}｜墙段 {len(v.get('walls') or [])}"
+                    f"｜门 {doors}｜光源 {len(v.get('lights') or [])}")
     return (f"战场地图（/maps/battle.html）：{d.get('scene', '')}｜{d.get('time', '')}｜"
             f"{d.get('cols', 0)}×{d.get('rows', 0)} 格（{d.get('scale', 5)}尺/格）\n"
-            f"  在场：{toks}\n  地形：{terr}")
+            f"  在场：{toks}\n  地形：{terr}{vtt_line}")
 
 
-def battle_set(raw_text):
-    """从标准输入读 YAML/JSON 更新 maps/positions.json 的场景、地形、图例、旁观者或侦察站位。"""
-    if not (raw_text or '').strip():
-        raise SystemExit('从标准输入传入战场地图 YAML 或 JSON（可含 scene、terrain、legend、note、offmap、tokens、cols、rows）')
-    patch = read_patch(raw_text, '战场地图')
-    editable = ('scene', 'terrain', 'legend', 'note', 'offmap', 'cols', 'rows', 'tokens')
+def battle_set(raw_text, *, vtt_path=None, image_path=None, floor_id=None, layer_name=None):
+    """更新战场地图：支持直接导入 .dd2vtt、包装外部图片、从 floorplans.json 编译，或按 YAML/JSON 规格程序化生成 .dd2vtt。"""
+    root = POSITIONS.parent.parent
+    raw_stripped = (raw_text or '').strip()
+    if not raw_stripped and not vtt_path and not image_path and not floor_id:
+        raise SystemExit('传入 .dd2vtt（--vtt 文件）、平面图（--floor 图ID）、图片（--image 图文件）或标准输入 YAML/JSON')
+
+    patch = {}
+    raw_vtt = None
+    if vtt_path:
+        p = Path(vtt_path).expanduser()
+        if not p.is_file():
+            raise SystemExit(f'找不到 .dd2vtt 文件：{vtt_path}')
+        raw_vtt = p.read_text(encoding='utf-8')
+        if raw_stripped:
+            patch = read_patch(raw_text, '战场地图')
+    elif raw_stripped.startswith('{'):
+        try:
+            probe = json.loads(raw_stripped)
+        except ValueError:
+            probe = None
+        if isinstance(probe, dict) and 'resolution' in probe and 'image' in probe:
+            raw_vtt = probe
+        else:
+            patch = read_patch(raw_text, '战场地图')
+    elif raw_stripped:
+        patch = read_patch(raw_text, '战场地图')
+
+    editable = ('scene', 'terrain', 'legend', 'note', 'offmap', 'cols', 'rows', 'tokens',
+                'theme', 'ambient', 'rooms', 'walls', 'doors', 'portals', 'lights', 'objects', 'props', 'ppg', 'baked_lighting')
     if unknown := patch.keys() - set(editable):
         raise SystemExit('战场地图由引擎维护或未知字段：' + '、'.join(sorted(map(str, unknown))))
     if 'terrain' in patch and not isinstance(patch['terrain'], dict):
         raise SystemExit('terrain 须为地形类别到格子列表的字典')
-    cell_re = re.compile(r'[A-Z]{1,2}[1-9]\d*')
-    terrain_re = re.compile(r'[A-Z]{1,2}[1-9]\d*(?::[A-Z]{1,2}[1-9]\d*)?')
+    cell_re = re.compile(r'[A-Z]{1,3}[1-9]\d*')
+    terrain_re = re.compile(r'[A-Z]{1,3}[1-9]\d*(?::[A-Z]{1,3}[1-9]\d*)?')
 
     def valid_cell(kind, cell):
         if isinstance(cell, str):
@@ -808,12 +894,8 @@ def battle_set(raw_text):
         for t in patch['tokens']
     )):
         raise SystemExit('tokens 须为含 id、name、cell 的列表（例如 {id: wagon, name: 货车, cell: C4}）')
-    old = {}
-    if POSITIONS.exists():
-        try:
-            old = json.loads(POSITIONS.read_text(encoding='utf-8'))
-        except ValueError:
-            old = {}
+
+    old = _load_json_safe(POSITIONS) or {}
     st = yaml.safe_load((mapgen.ROOT / 'state.yaml').read_text(encoding='utf-8')) or {}
     cb = st.get('combat') or {}
     loc_id = (st.get('scene') or {}).get('location_id') or ''
@@ -826,7 +908,43 @@ def battle_set(raw_text):
     combat_ids = {e['id'] for e in cb.get('initiative_order') or []} if active else set()
     if any(t['id'] in combat_ids for t in patch.get('tokens', [])):
         raise SystemExit('参战者位置用 turn do pos / go 更新；tokens 仅填写公开旁观者和地物')
-    d.update(patch)
+
+    geom_keys = {'cols', 'rows', 'theme', 'ambient', 'rooms', 'walls', 'doors', 'portals',
+                 'lights', 'objects', 'props', 'terrain', 'ppg', 'baked_lighting'}
+    vtt_doc = None
+    if raw_vtt is not None:
+        vtt_doc, _, _ = dd2vtt.parse_vtt(raw_vtt)
+    elif floor_id:
+        fid = floor_id.removeprefix('floor-').strip()
+        plans = json.loads(read_text(FLOORS))['plans']
+        if fid not in plans:
+            raise SystemExit(f'没有平面图 {fid}（可选：{"、".join(plans)}）')
+        vtt_doc = dd2vtt.from_floorplan(plans[fid], floor_name=layer_name, spec=patch)
+    elif image_path:
+        ip = Path(image_path).expanduser()
+        if not ip.is_file():
+            raise SystemExit(f'找不到图片文件：{image_path}')
+        cols = int(patch.get('cols') or d.get('cols') or 16)
+        rows = int(patch.get('rows') or d.get('rows') or 12)
+        vtt_doc = dd2vtt.wrap_image(ip.read_bytes(), cols, rows, patch)
+    elif (patch.keys() & geom_keys) or not d.get('vtt') or not _battle_vtt_path().exists():
+        merged_spec = {
+            'scene': patch.get('scene') or d.get('scene') or loc_desc,
+            'cols': patch.get('cols') or d.get('cols') or 16,
+            'rows': patch.get('rows') or d.get('rows') or 12,
+            'terrain': patch['terrain'] if 'terrain' in patch else d.get('terrain') or {},
+            **{k: v for k, v in patch.items() if k not in ('scene', 'cols', 'rows', 'terrain')},
+        }
+        vtt_doc = dd2vtt.build_vtt(merged_spec)
+
+    d.update({k: v for k, v in patch.items() if k in ('scene', 'terrain', 'legend', 'note', 'offmap', 'cols', 'rows', 'tokens')})
+    if vtt_doc is not None:
+        vtt_meta = _write_vtt_bundle(root, vtt_doc)
+        d['vtt'] = vtt_meta
+        d['cols'] = int(round(vtt_meta['size']['x']))
+        d['rows'] = int(round(vtt_meta['size']['y']))
+        if not d.get('scene'):
+            d['scene'] = loc_desc or Path(vtt_path).stem if vtt_path else '战场地图'
     if active:
         from .clock import clock
         from .combat import map_json
@@ -838,7 +956,10 @@ def battle_set(raw_text):
     d.setdefault('cols', 16)
     d.setdefault('rows', 12)
     mapgen.write_map_file(POSITIONS, json.dumps(d, ensure_ascii=False, indent=1) + '\n')
-    return f"已更新 maps/positions.json（场景：{d.get('scene')}，地形：{len(d.get('terrain') or {})} 类，在场：{len(d.get('tokens') or [])} 个）"
+    v = d.get('vtt') or {}
+    return (f"已更新战场地图（.dd2vtt：{d.get('cols')}×{d.get('rows')} 格，"
+            f"墙段 {len(v.get('walls') or [])}，门 {len(v.get('portals') or [])}，光源 {len(v.get('lights') or [])}，"
+            f"在场：{len(d.get('tokens') or [])} 个）")
 
 
 def cmd(a):
@@ -886,7 +1007,19 @@ def cmd(a):
             raise SystemExit('写成：map floor-set 图ID [--link 全图pinID] <<\'EOF\' ... EOF')
         return floor_set(a.args[0], sys.stdin.read(), link=getattr(a, 'link', None))
     if a.action == 'battle':
-        return battle_cmd(clear=bool(getattr(a, 'clear', False)))
+        return battle_cmd(
+            clear=bool(getattr(a, 'clear', False)),
+            export_path=getattr(a, 'export', None),
+            open_door=getattr(a, 'open', None),
+            close_door=getattr(a, 'close', None),
+        )
     if a.action == 'battle-set':
-        return battle_set(sys.stdin.read())
+        raw = '' if (getattr(a, 'vtt', None) or getattr(a, 'floor', None) or getattr(a, 'image', None)) and sys.stdin.isatty() else sys.stdin.read()
+        return battle_set(
+            raw,
+            vtt_path=getattr(a, 'vtt', None),
+            image_path=getattr(a, 'image', None),
+            floor_id=getattr(a, 'floor', None),
+            layer_name=getattr(a, 'layer', None),
+        )
     raise SystemExit('map route|where|slots|add|build|floors|check|floor-set|battle|battle-set')

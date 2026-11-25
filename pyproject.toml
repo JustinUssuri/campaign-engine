@@ -14,6 +14,8 @@ dependencies = [
   "jsonpatch>=1.32",
   "pyahocorasick>=2",
   "ruamel.yaml>=0.18",
+  "pillow>=10",
+  "numpy>=1.26",
 ]
 
 [project.optional-dependencies]

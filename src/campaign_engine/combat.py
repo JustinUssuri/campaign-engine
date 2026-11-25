@@ -22,7 +22,7 @@ from .config import pov_aliases, pov_card_name, pov_id, pov_name
 from .mechanics import _roll, pc
 from .store import ROOT, read_text
 
-OPS = ('fight', 'attack', 'save', 'damage', 'heal', 'condition', 'focus', 'next', 'out', 'pos', 'cast', 'react', 'go', 'act')
+OPS = ('fight', 'attack', 'save', 'damage', 'heal', 'condition', 'focus', 'next', 'out', 'pos', 'cast', 'react', 'go', 'act', 'door')
 MODES = {'fly': '飞', 'climb': '攀', 'swim': '游', 'burrow': '掘'}
 NUM = {'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5, 'six': 6}
 SHOW_FOE_NUMBERS = False  # 玩家看到的机制块里报不报敌人的 AC、HP 数（主持那份总是全的）；不报时只说受伤、重伤、倒下
@@ -558,8 +558,23 @@ def fight(state, op, ctx):
     # 新场复用 foe-N 等临时 ID；非飞行演员的旧称重证据也不能移交给新演员。
     for who in temporary:
         ((state.get('flight') or {}).get('masses') or {}).pop(who, None)
-    state['combat'] = {'active': True, 'round': 1, 'turn_entity_id': order[0]['id'], 'initiative_order': order,
-                       'positions': {}, 'enemies': None, 'started': ctx.event_id, 'pending': []}
+    cb_new = {'active': True, 'round': 1, 'turn_entity_id': order[0]['id'], 'initiative_order': order,
+              'positions': {}, 'enemies': None, 'started': ctx.event_id, 'pending': []}
+    pos_path = ROOT / 'maps' / 'positions.json'
+    if pos_path.exists():
+        try:
+            old_map = json.loads(pos_path.read_text(encoding='utf-8'))
+        except ValueError:
+            old_map = None
+        loc_id = (state.get('scene') or {}).get('location_id') or ''
+        loc_desc = (state.get('scene') or {}).get('location_description') or loc_id
+        if old_map and old_map.get('prepared_for') and old_map.get('prepared_for') in {loc_id, loc_desc}:
+            if old_map.get('vtt'):
+                v = old_map['vtt']
+                cb_new['vtt'] = {k: v[k] for k in ('walls', 'objects', 'portals', 'size') if k in v}
+            if old_map.get('terrain'):
+                cb_new['terrain'] = old_map['terrain']
+    state['combat'] = cb_new
     line = '先攻：' + '、'.join(f"{e['name']} {e['init']}（{face_text(rolled[e['id']][0])}{rolled[e['id']][1]:+d}）"
                               for e in order)
     lines = [line, f"第 1 轮，轮到 {order[0]['name']}"]
@@ -888,11 +903,68 @@ def flight_check(state, op, ctx, e):
     FL.ensure_flying(state, e['id'], ctx)
 
 
-def step_cost(state, cb, e, p, final=False):
-    """进这一格花几格移动：1；穿过别人的格子算困难地形 2（同伴、微型的不算）；倒地爬行再加 1。
-    穿不过（敌人，体型差不到两级、没失能）就拦；停不下（终点有人）就拦。倒下的、撤出的不占格（SRD p.14）。"""
+def _terrain_cells(cb, *kinds):
+    terr = cb.get('terrain') or {}
+    if not any(terr.get(k) for k in kinds):
+        return set()
+    from . import dd2vtt
+    out = set()
+    for k in kinds:
+        out.update(dd2vtt.expand_cells(terr.get(k)))
+    return out
+
+
+def _box_cells(p, size):
+    n = G.squares(size)
+    return {(p[0] + dx, p[1] + dy) for dx in range(n) for dy in range(n)}
+
+
+def _check_vtt_step(cb, e, cur, nxt):
+    vtt = cb.get('vtt')
+    if not vtt:
+        return
+    segs = G.vtt_blockers(vtt)
+    if not segs or not G.step_blocked(cur, nxt, size_of(None, e) if False else e.get('体型') or '中型', segs):
+        return
+    for p in vtt.get('portals') or []:
+        if p.get('closed', True) and len(p.get('bounds') or []) >= 2:
+            a, b = p['bounds'][0], p['bounds'][1]
+            if G.step_blocked(cur, nxt, e.get('体型') or '中型', [((float(a['x']), float(a['y'])), (float(b['x']), float(b['y'])))]):
+                idx = p.get('index', '?')
+                raise SystemExit(f"{e['name']} 从 {G.name(cur)} 到 {G.name(nxt)} 被 #{idx} 门挡住（关着）：先开门（door {idx} open）或绕开")
+    raise SystemExit(f"{e['name']} 从 {G.name(cur)} 到 {G.name(nxt)} 被墙体挡住：写 --via 格子绕开")
+
+
+def _check_vtt_los(cb, a, t, label):
+    vtt = cb.get('vtt')
+    ps = cb.get('positions') or {}
+    if not vtt or a['id'] not in ps or t['id'] not in ps:
+        return None
+    segs = G.vtt_blockers(vtt)
+    if not segs:
+        return None
+    visible, cover = G.has_los(here(cb, a), a.get('体型') or '中型', here(cb, t), t.get('体型') or '中型', segs)
+    if not visible:
+        raise SystemExit(f"{a['name']} 看不到 {t['name']}（被墙体或关着的门完全遮挡）：{label}用不了——先移动到看得见的位置或开门")
+    return cover
+
+
+def step_cost(state, cb, e, p, final=False, mode=None):
+    """进这一格花几格移动：1；穿过别人的格子算困难地形 2（同伴、微型的不算）；倒地爬行再加 1；
+    .dd2vtt 墙体与地形（崖壁不可走、水深困难地形）。穿不过就拦；停不下就拦。"""
     eb = G.box(p, size_of(state, e))
+    vtt = cb.get('vtt')
+    if vtt:
+        segs = G.vtt_blockers(vtt)
+        if segs and G.box_blocked(p, size_of(state, e), segs):
+            raise SystemExit(f"{e['name']} 在 {G.name(p)} 被墙体或障碍物挡住")
     cost = 1
+    if p[2] == 0 and cb.get('terrain'):
+        cells = _box_cells(p, size_of(state, e))
+        if mode != '飞' and (cells & _terrain_cells(cb, 'cliff')):
+            raise SystemExit(f"{G.name(p)} 是崖壁，地面走不过去（会飞用 --by 飞）")
+        if mode not in ('飞', '游') and (cells & _terrain_cells(cb, 'water', 'deep')):
+            cost += 1
     if EF.web_contains(state, eb):
         cost += 1
     for x in cb['initiative_order']:
@@ -976,7 +1048,8 @@ def walk(state, cb, ctx, op, e, path, mode, seq, skip=()):
                        '借不借机主持照他的性格定（react 名字 借机 [招式]｜react 名字 不用 --why …），定了接着走完'))
             publish(ctx, [line + ('；⏸ 她能借机攻击（问玩家）' if mine else '')])
             return lines + [line + note]
-        c = 5 * step_cost(state, cb, e, nxt, final=i == len(path) - 1)
+        _check_vtt_step(cb, {**e, '体型': size_of(state, e)}, cur, nxt)
+        c = 5 * step_cost(state, cb, e, nxt, final=i == len(path) - 1, mode=mode)
         b['走'] += c
         b['免借机'] = max(0, b['免借机'] - c)
         cur = nxt
@@ -1015,40 +1088,44 @@ def drain(state, op, ctx):
 
 
 def plan(state, cb, e, mode, path, strict):
-    """核路：每格花多少、穿不穿得过、终点停不停得下、够不够走。strict（写了格子的）不够就拦；--toward/--away 的走到够为止。"""
+    """核路：每格花多少、穿不穿得过、撞不撞墙、终点停不停得下、够不够走。strict（写了格子的）不够就拦；--toward/--away 的走到够为止。"""
     room, used, ok = left(state, e, mode), 0, []
+    cur = here(cb, e)
+    e_sz = {**e, '体型': size_of(state, e)}
     for i, p in enumerate(path):
         try:
             if p[2] < 0:
                 raise SystemExit('钻不到地下：高度不能小于 0')
             G.name(p)
-            c = 5 * step_cost(state, cb, e, p, final=strict and i == len(path) - 1)
+            _check_vtt_step(cb, e_sz, cur, p)
+            c = 5 * step_cost(state, cb, e, p, final=strict and i == len(path) - 1, mode=mode)
         except SystemExit:
             if strict:
                 raise
             break
         if used + c > room:
             if strict:
-                raise SystemExit(f"{e['name']} 这回合只剩 {room} 尺{mode}得了，这条路要 {sum_cost(state, cb, e, path)} 尺"
+                raise SystemExit(f"{e['name']} 这回合只剩 {room} 尺{mode}得了，这条路要 {sum_cost(state, cb, e, path, mode)} 尺"
                                  + ('（会飞：--by 飞）' if mode != '飞' and speeds(state, e).get('飞') else '')
                                  + '；要走更远先 act 名字 急跑')
             break
         used += c
+        cur = p
         ok.append(p)
     while ok and not strict:  # 终点要停得下
         try:
-            step_cost(state, cb, e, ok[-1], final=True)
+            step_cost(state, cb, e, ok[-1], final=True, mode=mode)
             break
         except SystemExit:
             ok.pop()
     return ok
 
 
-def sum_cost(state, cb, e, path):
+def sum_cost(state, cb, e, path, mode=None):
     total = 0
     for p in path:
         try:
-            total += 5 * step_cost(state, cb, e, p)
+            total += 5 * step_cost(state, cb, e, p, mode=mode)
         except SystemExit:
             total += 5
     return total
@@ -1191,11 +1268,14 @@ def situation(state, cb):
     breath = res.get('acid_breath_available')
     opts += [(k, int(b['射程'])) for k, b in (st.get('吐息') or {}).items() if b.get('射程') and (breath or not b.get('充能'))]
     host, far = [], []
+    segs = G.vtt_blockers(cb.get('vtt'))
     for f in foes_of(state, cb, me):
         d = dist(state, cb, me, f)
         alt = here(cb, f)[2] * 5
+        vis, cover = G.has_los(here(cb, me), size_of(state, me), here(cb, f), size_of(state, f), segs) if segs and f['id'] in (cb.get('positions') or {}) else (True, None)
         parts = [f"{k} " + ('够得着' if d <= r else f"要先近 {d - r} 尺" + ('' if d - r <= run else '（这回合走不到）')) for k, r in opts]
-        host.append(f"{f['name']} {d} 尺（{cb['positions'][f['id']]}）：" + '；'.join(parts))
+        los_note = '（被墙体/门遮挡视线）' if not vis else (f'（{cover}）' if cover else '')
+        host.append(f"{f['name']} {d} 尺（{cb['positions'][f['id']]}）{los_note}：" + '；'.join(parts))
         far.append(f"{f['name']} {d} 尺" + (f'（高 {alt} 尺）' if alt else ''))
     if not far:
         return [], []
@@ -1270,6 +1350,7 @@ def attack(state, op, ctx):
         raise SystemExit(f"{t['name']} 这个形态的 AC 卡上没有：写 --ac N")
     label = op.get('as') or op.get('with') or '攻击'
     d = dist(state, cb, a, t)
+    _check_vtt_los(cb, {**a, '体型': size_of(state, a)}, {**t, '体型': size_of(state, t)}, label)
     why = reach(state, cb, op, w, a, t, d, label)
     if EF.has(state, a['id'], '恐惧术'):
         op['dis'] = True
@@ -1847,10 +1928,12 @@ def cast(state, op, ctx):
             reach_ft = spell_range(sp)
             if sp.get('方式') in ('攻击', '豁免') and reach_ft is not None:
                 for x in targets:
-                    d = dist(state, cb, me, find(cb, x))
+                    tf = find(cb, x)
+                    d = dist(state, cb, me, tf)
                     if d > reach_ft:
                         raise SystemExit(f"{op['spell']}射程 {sp.get('射程')}" + ('' if str(sp.get('射程')).isdigit() else f'（{reach_ft} 尺）')
                                          + f"，{x}在 {d} 尺外：先移动拉近，或换别的动作")
+                    _check_vtt_los(cb, {**me, '体型': size_of(state, me)}, {**tf, '体型': size_of(state, tf)}, op['spell'])
             spend(state, cb, me, when, op['spell'])
             if base and not op.get('free'):
                 slot_turn(cb, pid)
@@ -1875,6 +1958,9 @@ def cast(state, op, ctx):
         far = max(abs(a[i] - b[i]) for i in range(3)) * 5
         if far > int(sp['传送']):
             raise SystemExit(f"{op['spell']}只传 {sp['传送']} 尺，{op['to']} 有 {far} 尺")
+        segs = G.vtt_blockers(cb.get('vtt'))
+        if segs and not G.has_los(a, size_of(state, me), b, size_of(state, me), segs)[0]:
+            raise SystemExit(f"{op['spell']}需要看得见落点：{op['to']} 被墙体或关着的门挡住了")
         step_cost(state, cb, me, b, final=True)
         if (state.get('flight') or {}).get('airborne', {}).get(me['id'], {}).get('riders'):
             raise SystemExit(f"{op['spell']}不能把骑手一起传送；先降落并解除骑乘关系")
@@ -1968,8 +2054,42 @@ def cast(state, op, ctx):
     return lines_h
 
 
+def door_op(state, op, ctx):
+    """door 编号 open|close|开|关：开关 .dd2vtt 地图上的门，实时更新阻挡与视线。"""
+    cb = active(state)
+    vtt = cb.get('vtt')
+    if not vtt:
+        pos_path = ROOT / 'maps' / 'positions.json'
+        if pos_path.exists():
+            try:
+                old = json.loads(pos_path.read_text(encoding='utf-8'))
+            except ValueError:
+                old = {}
+            if old.get('vtt'):
+                v = old['vtt']
+                vtt = cb['vtt'] = {k: v[k] for k in ('walls', 'objects', 'portals', 'size') if k in v}
+    portals = (vtt or {}).get('portals') or []
+    if not portals:
+        raise SystemExit('当前战场地图没有登记门（portals）')
+    idx = int(op['index'])
+    hit = next((p for p in portals if int(p.get('index', 0)) == idx), None)
+    if not hit:
+        raise SystemExit(f'找不到 #{idx} 门（共有 {len(portals)} 扇）')
+    act_s = str(op['action']).strip().lower()
+    if act_s in ('open', '开'):
+        closed = False
+    elif act_s in ('close', '关'):
+        closed = True
+    else:
+        raise SystemExit('写成：door 编号 open|close（或 开|关）')
+    hit['closed'] = closed
+    line = f"#{idx} 门已{'关闭' if closed else '打开'}"
+    publish(ctx, [line])
+    return [line]
+
+
 HANDLERS = {'cast': cast, 'fight': fight, 'attack': attack, 'save': save, 'damage': damage, 'heal': heal, 'condition': condition,
-            'focus': focus, 'next': next_turn, 'out': out_op, 'pos': pos, 'react': react, 'go': go, 'act': act}
+            'focus': focus, 'next': next_turn, 'out': out_op, 'pos': pos, 'react': react, 'go': go, 'act': act, 'door': door_op}
 
 
 def parser(sub):
@@ -2082,6 +2202,9 @@ def parser(sub):
     g = a.add_mutually_exclusive_group()
     g.add_argument('--adv', action='store_true')
     g.add_argument('--dis', action='store_true')
+    a = sub.add_parser('door')
+    a.add_argument('index', type=int)
+    a.add_argument('action')
 
 
 # ---------- 地图 ----------
@@ -2122,8 +2245,11 @@ def map_json(st, old):
 
 
 def map_file(st, ctx):
-    """本回合动过战斗或站位：把地图文件放进提交时要写的文件里。"""
+    """本回合动过战斗或站位：把地图文件（positions.json + battle.dd2vtt）放进提交时要写的文件里。"""
+    import hashlib
+    from . import dd2vtt
     path = ROOT / 'maps' / 'positions.json'
+    vtt_path = ROOT / 'maps' / 'battle.dd2vtt'
     old = None
     if path.exists():
         try:
@@ -2135,11 +2261,31 @@ def map_file(st, ctx):
         scene_id = st['scene'].get('location_id') or ''
         scene_desc = st['scene'].get('location_description') or scene_id
         if old and old.get('prepared_for') and old.get('prepared_for') in {scene_id, scene_desc, ctx.event_id}:
-            old = {k: v for k, v in old.items() if k in ('scale', 'scene', 'terrain', 'legend', 'note', 'offmap', 'cols', 'rows')}
+            old = {k: v for k, v in old.items() if k in ('scale', 'scene', 'terrain', 'legend', 'note', 'offmap', 'cols', 'rows', 'vtt')}
             old.setdefault('scale', 5)
             old['scene'] = scene_desc or old.get('scene') or ''
         else:
             old = {'scale': 5, 'scene': scene_desc}
+            ps = cb.get('positions') or {}
+            cols = max([G.parse(v)[0] + 1 for v in ps.values()] + [16])
+            rows = max([G.parse(v)[1] + 1 for v in ps.values()] + [12])
+            max_dim = max(cols, rows)
+            ppg = 72 if max_dim <= 24 else max(24, 1728 // max_dim)
+            vtt_doc = dd2vtt.build_vtt({'scene': scene_desc, 'cols': cols, 'rows': rows, 'theme': 'stone', 'ambient': 'day', 'ppg': ppg})
+            raw_bytes, ext = dd2vtt.decode_image(vtt_doc['image'])
+            bg_url = f'/maps/battle_bg.{ext}?v={hashlib.sha256(raw_bytes).hexdigest()[:10]}'
+            old['cols'], old['rows'] = cols, rows
+            old['vtt'] = dd2vtt.vtt_meta(vtt_doc, bg_url)
+            ctx.files['maps/battle.dd2vtt'] = json.dumps(vtt_doc, ensure_ascii=False, indent=1) + '\n'
+    if (cb.get('vtt') or {}).get('portals') and old and old.get('vtt'):
+        old['vtt']['portals'] = cb['vtt']['portals']
+        base_vtt = ctx.files.get('maps/battle.dd2vtt') or (vtt_path.read_text(encoding='utf-8') if vtt_path.exists() else None)
+        if base_vtt:
+            try:
+                synced = dd2vtt.sync_portals_in_vtt(json.loads(base_vtt), cb['vtt']['portals'])
+                ctx.files['maps/battle.dd2vtt'] = json.dumps(synced, ensure_ascii=False, indent=1) + '\n'
+            except ValueError:
+                pass
     if cb.get('active'):
         ps = cb.get('positions') or {}
         miss = [e['name'] for e in cb.get('initiative_order') or [] if e['id'] not in ps and standing(st, e)]

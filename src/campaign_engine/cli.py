@@ -518,6 +518,7 @@ OPS_HELP = """turn do 的动作（写法；一次几个用单独的 / 隔开：t
         打倒、out 过的敌人：fight end 按 CR 自动均分给参战队员（临时帮手不占份；简卡写 :CR 1/2）
 战斗    fight start [--ally 雷蒙德] --enemy "豺狼人战士=Gnoll Warrior×3" [--enemy "打手=-:AC 12:HP 11:先攻 +1:攻击 短棍 +3 1d6+1 钝击:速度 30"]
           [--surprised 敌方|我方|名字] [--invisible 名字]（隐形着开打先攻优势；掷先攻、建参战表；“敌我卡”只给主持看：体型、速度、攻击动作打几下）| fight end [--truce 理由]（还有敌人站着就拦）
+        door 编号 open|close（开关 .dd2vtt 地图上的门；编号见 map battle）
         fight join --enemy "援兵=Gnoll Warrior×2" [--ally …]（打到一半加入：掷先攻插进表）| fight split 黄褐软泥 [--into 2]（分裂：HP 平分，经验仍算一只）
         pos 塔莉娅=C4 飞龙=J14@30（落格，@ 后面是高度尺数；开打、加入时用）| pos 名字=格子 --forced 被推开（站好的人被挪：不花移动、不招借机）
         go 名字 J20 [--via K15,L18] [--by 飞|走|攀|游]（自己走：照直线一格一格，走不到、穿不过、停不下都拦；离开谁的触及就停下排借机攻击）
@@ -616,7 +617,8 @@ def main(argv=None, *, before_run=None):
     mp = sub.add_parser('map')
     mp.add_argument('action', choices=['route', 'where', 'slots', 'add', 'build', 'check', 'floors', 'floor-set', 'battle', 'battle-set'])
     mp.add_argument('args', nargs='*')
-    for f in ('--near', '--loc', '--note', '--src', '--dir', '--at', '--kind', '--road', '--group', '--layer', '--link'):
+    for f in ('--near', '--loc', '--note', '--src', '--dir', '--at', '--kind', '--road', '--group', '--layer', '--link',
+              '--vtt', '--image', '--floor', '--export'):
         mp.add_argument(f)
     mp.add_argument('--min', type=float)
     mp.add_argument('--mi', type=float)
@@ -625,6 +627,8 @@ def main(argv=None, *, before_run=None):
     mp.add_argument('--fit', action='store_true')
     mp.add_argument('--always', action='store_true')
     mp.add_argument('--clear', action='store_true')
+    mp.add_argument('--open', type=int)
+    mp.add_argument('--close', type=int)
     sub.add_parser('role').add_argument('name', nargs='?')
     vc = sub.add_parser('vec', help='本地中文句向量+BM25 缓存管理（存在 ~/.cache/campaign-engine）')
     vc.add_argument('action', choices=['status', 'sync'])
@@ -1073,7 +1077,9 @@ def writes(a):
     if c == 'opportunities':
         return a.migrate
     if c == 'map':
-        return a.action in ('add', 'build', 'floor-set', 'battle-set') or (a.action == 'battle' and a.clear)
+        return a.action in ('add', 'build', 'floor-set', 'battle-set') or (
+            a.action == 'battle' and (a.clear or a.open is not None or a.close is not None)
+        )
     if c == 'turn':
         return a.sub not in READ_TURN
     if c == 'label':

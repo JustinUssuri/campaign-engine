@@ -2,7 +2,7 @@
 <title>战役战场地图</title>
 <link rel="stylesheet" href="/web/site.css">
 <style>
-/* Layout: one night-scene board on top, legend and roster below; a single dark look by design (it is always night on this map). */
+/* Layout: .dd2vtt raster/lit board underneath crisp SVG grid, portals, tokens, and ruler; dark theme by design. */
 :root {
   --night: #14171c;
   --sand: #2a2a26;
@@ -26,16 +26,21 @@ header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content:
 h1 { font-family: var(--display); font-weight: 700; font-size: 1.6rem; margin: 0; letter-spacing: .02em; text-wrap: balance; }
 .meta { color: var(--dust); font-variant-numeric: tabular-nums; }
 .board { overflow: auto; max-height: 78vh; border: 1px solid var(--sand-line); border-radius: 6px; background: #0d0f12; }
-.board svg { display: block; }
+.stage { position: relative; display: block; line-height: 0; }
+.stage canvas { display: block; }
+.stage svg { position: absolute; inset: 0; display: block; }
 .cellhit { fill: transparent; cursor: crosshair; }
-.cellhit:hover { fill: rgba(240,160,75,.12); }
-.coord { fill: var(--dust); font: 500 11px var(--body); }
+.cellhit:hover { fill: rgba(240,160,75,.14); }
+.coord { fill: var(--dust); font: 500 11px var(--body); paint-order: stroke; stroke: #0d0f12; stroke-width: 3px; }
 .tok text { font: 700 15px var(--body); fill: #111; pointer-events: none; }
 .tok .lbl { font: 500 11px var(--body); fill: var(--bone); }
-.measure { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; color: var(--dust); }
-.measure strong { color: var(--ember); font-variant-numeric: tabular-nums; font-size: 1.1rem; }
-.measure button { font: inherit; color: var(--bone); background: var(--sand); border: 1px solid var(--sand-line); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
-.measure button:focus-visible, .cellhit:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
+.tok .pill { fill: rgba(13, 15, 18, 0.78); stroke: rgba(233, 226, 208, 0.16); stroke-width: 1; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; color: var(--dust); }
+.toolbar strong { color: var(--ember); font-variant-numeric: tabular-nums; font-size: 1.05rem; }
+.toolbar .spacer { flex: 1 1 auto; }
+.toolbar button { font: inherit; font-size: 13px; color: var(--bone); background: var(--sand); border: 1px solid var(--sand-line); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+.toolbar button.active { border-color: var(--ember); color: var(--ember); }
+.toolbar button:focus-visible, .cellhit:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
 .cols > section { min-width: 0; }
 h2 { font-family: var(--display); font-size: 1.05rem; letter-spacing: .06em; margin: 0 0 8px; color: var(--ember); }
@@ -43,7 +48,7 @@ ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 li { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; }
 li .pos { color: var(--dust); font-variant-numeric: tabular-nums; }
 li small { color: var(--dust); display: block; }
-.note { color: var(--dust); margin: 0; }
+.note { color: var(--dust); margin: 8px 0 0; }
 </style>
 
 <nav class="cc-nav"><a href="/">图库</a><a href="/web/novel.html">小说</a><a href="/maps/atlas.html">战役地图</a><a href="/maps/battle.html" class="on">战场地图</a></nav>
@@ -52,10 +57,13 @@ li small { color: var(--dust); display: block; }
     <h1 id="scene">Battle map</h1>
     <div class="meta" id="meta"></div>
   </header>
-  <div class="board"><svg id="map" role="img" aria-label="Battle map"></svg></div>
-  <div class="measure" aria-live="polite">
+  <div class="board"><div class="stage" id="stage"><canvas id="litMap"></canvas><svg id="map" role="img" aria-label="Battle map"></svg></div></div>
+  <div class="toolbar" aria-live="polite">
     <span id="measureText">点击两个格子量距离（5 尺一格，斜走也算 5 尺）。</span>
-    <button id="clearMeasure" type="button">清除</button>
+    <span class="spacer"></span>
+    <button id="clearMeasure" type="button">清除测距</button>
+    <button id="toggleWalls" type="button">墙线与门</button>
+    <button id="toggleLights" type="button">动态光影</button>
   </div>
   <div class="cols">
     <section><h2>在场</h2><ul id="roster"></ul></section>
@@ -64,84 +72,329 @@ li small { color: var(--dust); display: block; }
 </div>
 
 <script>
-const FALLBACK = null;
 const C = 52, PAD = 26;
 const NS = "http://www.w3.org/2000/svg";
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const colName = i => (i >= 26 ? LETTERS[Math.floor(i / 26) - 1] : "") + LETTERS[i % 26];
-const colIndex = s => s.length === 1 ? LETTERS.indexOf(s) : (LETTERS.indexOf(s[0]) + 1) * 26 + LETTERS.indexOf(s[1]);
+const colIndex = s => { let v = 0; for (let i = 0; i < s.length; i++) v = v * 26 + (s.charCodeAt(i) - 64); return v - 1; };
 const el = (t, a = {}, parent) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); if (parent) parent.appendChild(n); return n; };
 const parse = c => { const m = /^([A-Z]+)(\d+)$/.exec(c); return { x: colIndex(m[1]), y: parseInt(m[2], 10) - 1 }; };
-// 地形可写单格 "C4" 或矩形区间 "C1:F7"
 const expand = list => list.flatMap(c => { if (typeof c !== "string" || !c.includes(":")) return [c]; const [a, b] = c.split(":").map(parse), out = []; for (let x = Math.min(a.x, b.x); x <= Math.max(a.x, b.x); x++) for (let y = Math.min(a.y, b.y); y <= Math.max(a.y, b.y); y++) out.push(colName(x) + (y + 1)); return out; });
 const center = c => { const p = parse(c); return { cx: PAD + p.x * C + C / 2, cy: PAD + p.y * C + C / 2 }; };
 const colors = { pc: "var(--pc)", ally: "var(--ally)", enemy: "var(--enemy)", neutral: "#b7a7cd", object: "#9270bb" };
 
+let currentData = null;
+let bgCache = { key: null, img: null, failed: false };
+let showWalls = false;
+let forceDynamicLights = false;
+
+function hexToRgb(hex, fallback = [240, 160, 75]) {
+  const s = String(hex || "").replace("#", "");
+  if (!/^[0-9a-fA-F]{6}$/.test(s)) return fallback;
+  return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
+}
+
+function vttSegments(vtt) {
+  const segs = [];
+  if (!vtt) return segs;
+  for (const ch of [...(vtt.walls || []), ...(vtt.objects || [])]) {
+    for (let i = 0; i + 1 < ch.length; i++) {
+      segs.push([[ch[i].x, ch[i].y], [ch[i + 1].x, ch[i + 1].y]]);
+    }
+  }
+  for (const p of vtt.portals || []) {
+    if (p.closed !== false && p.bounds && p.bounds.length >= 2) {
+      segs.push([[p.bounds[0].x, p.bounds[0].y], [p.bounds[1].x, p.bounds[1].y]]);
+    }
+  }
+  return segs;
+}
+
+function raySegIntersect(ox, oy, dx, dy, ax, ay, bx, by) {
+  const sx = bx - ax, sy = by - ay;
+  const denom = dx * sy - dy * sx;
+  if (Math.abs(denom) < 1e-8) return null;
+  const qx = ax - ox, qy = ay - oy;
+  const t = (qx * sy - qy * sx) / denom;
+  const u = (qx * dy - qy * dx) / denom;
+  return (t > 1e-4 && u >= -1e-4 && u <= 1 + 1e-4) ? t : null;
+}
+
+function visibilityPoly(lx, ly, rad, occluders) {
+  const angles = [];
+  const r2 = (rad + 2) * (rad + 2);
+  for (const [[ax, ay], [bx, by]] of occluders) {
+    for (const [px, py] of [[ax, ay], [bx, by]]) {
+      if ((px - lx) ** 2 + (py - ly) ** 2 <= r2) {
+        const a = Math.atan2(py - ly, px - lx);
+        angles.push(a - 0.002, a, a + 0.002);
+      }
+    }
+  }
+  for (let i = 0; i < 72; i++) angles.push(-Math.PI + (2 * Math.PI * i) / 72);
+  angles.sort((a, b) => a - b);
+  return angles.map(ang => {
+    const dx = Math.cos(ang), dy = Math.sin(ang);
+    let best = rad + 1;
+    for (const [[ax, ay], [bx, by]] of occluders) {
+      const t = raySegIntersect(lx, ly, dx, dy, ax, ay, bx, by);
+      if (t !== null && t < best) best = t;
+    }
+    return [PAD + (lx + dx * best) * C, PAD + (ly + dy * best) * C];
+  });
+}
+
+function renderCanvas(d, W, H, k) {
+  const canvas = document.getElementById("litMap");
+  canvas.width = W;
+  canvas.height = H;
+  canvas.style.width = Math.round(W * k) + "px";
+  canvas.style.height = Math.round(H * k) + "px";
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#0d0f12";
+  ctx.fillRect(0, 0, W, H);
+
+  const vtt = d.vtt || null;
+  const vW = ((vtt && vtt.size && vtt.size.x) || d.cols) * C;
+  const vH = ((vtt && vtt.size && vtt.size.y) || d.rows) * C;
+  if (bgCache.img && !bgCache.failed) {
+    ctx.drawImage(bgCache.img, PAD, PAD, vW, vH);
+  } else {
+    ctx.fillStyle = "#1d1e1b";
+    ctx.fillRect(PAD, PAD, d.cols * C, d.rows * C);
+  }
+
+  // 2D raycasted lighting pass when unbaked or explicitly toggled
+  const lights = (vtt && vtt.lights) || [];
+  const baked = vtt && vtt.environment && vtt.environment.baked_lighting;
+  if (lights.length && (!baked || forceDynamicLights)) {
+    const occluders = vttSegments(vtt);
+    const lc = document.createElement("canvas");
+    lc.width = W;
+    lc.height = H;
+    const lctx = lc.getContext("2d");
+    const amb = hexToRgb(vtt && vtt.environment && vtt.environment.ambient_light, [68, 78, 104]);
+    lctx.fillStyle = `rgb(${amb[0]}, ${amb[1]}, ${amb[2]})`;
+    lctx.fillRect(PAD, PAD, d.cols * C, d.rows * C);
+    lctx.globalCompositeOperation = "lighter";
+
+    for (const lt of lights) {
+      const lx = lt.position.x, ly = lt.position.y;
+      const rad = lt.range || 5;
+      const px = PAD + lx * C, py = PAD + ly * C;
+      const [r, g, b] = hexToRgb(lt.color, [240, 160, 75]);
+      const inten = Math.min(1, Math.max(0.15, lt.intensity ?? 0.85));
+      lctx.save();
+      if (lt.shadows !== false && occluders.length) {
+        const poly = visibilityPoly(lx, ly, rad, occluders);
+        lctx.beginPath();
+        poly.forEach(([x, y], idx) => (idx ? lctx.lineTo(x, y) : lctx.moveTo(x, y)));
+        lctx.closePath();
+        lctx.clip();
+      }
+      const grad = lctx.createRadialGradient(px, py, 2, px, py, rad * C);
+      grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${inten})`);
+      grad.addColorStop(0.55, `rgba(${r}, ${g}, ${b}, ${inten * 0.42})`);
+      grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      lctx.fillStyle = grad;
+      lctx.fillRect(px - rad * C, py - rad * C, rad * 2 * C, rad * 2 * C);
+      lctx.restore();
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = "multiply";
+    ctx.drawImage(lc, 0, 0);
+    ctx.restore();
+  }
+
+  // Draw .dd2vtt portals (closed vs swung-open) and optional walls/light indicators
+  if (vtt) {
+    if (showWalls) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(110, 210, 255, 0.85)";
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      for (const ch of [...(vtt.walls || []), ...(vtt.objects || [])]) {
+        if (ch.length < 2) continue;
+        ctx.beginPath();
+        ch.forEach((p, idx) => (idx ? ctx.lineTo(PAD + p.x * C, PAD + p.y * C) : ctx.moveTo(PAD + p.x * C, PAD + p.y * C)));
+        ctx.stroke();
+      }
+      for (const lt of lights) {
+        const px = PAD + lt.position.x * C, py = PAD + lt.position.y * C;
+        ctx.strokeStyle = "rgba(240, 160, 75, 0.55)";
+        ctx.lineWidth = 1.25;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(px, py, (lt.range || 4) * C, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#f0a04b";
+        ctx.beginPath();
+        ctx.arc(px, py, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    for (let i = 0; i < (vtt.portals || []).length; i++) {
+      const p = vtt.portals[i];
+      if (!p.bounds || p.bounds.length < 2) continue;
+      const ax = PAD + p.bounds[0].x * C, ay = PAD + p.bounds[0].y * C;
+      const bx = PAD + p.bounds[1].x * C, by = PAD + p.bounds[1].y * C;
+      ctx.save();
+      if (p.closed !== false) {
+        ctx.strokeStyle = "#2b1d12";
+        ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+        ctx.strokeStyle = "#d4944c";
+        ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      } else {
+        const dx = bx - ax, dy = by - ay;
+        const len = Math.hypot(dx, dy);
+        const ang = Math.atan2(dy, dx) - Math.PI * 0.42;
+        ctx.strokeStyle = "rgba(212, 148, 76, 0.38)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = "#d4944c";
+        ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax + Math.cos(ang) * len, ay + Math.sin(ang) * len); ctx.stroke();
+      }
+      ctx.fillStyle = "#f0a04b";
+      ctx.beginPath(); ctx.arc(ax, ay, 3.2, 0, Math.PI * 2); ctx.fill();
+      if (showWalls) {
+        const mx = (ax + bx) / 2, my = (ay + by) / 2;
+        ctx.fillStyle = "rgba(13, 15, 18, 0.85)";
+        ctx.fillRect(mx - 10, my - 9, 20, 16);
+        ctx.fillStyle = p.closed !== false ? "#f0a04b" : "#7fd39e";
+        ctx.font = "700 10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("#" + (p.index || i + 1), mx, my - 1);
+      }
+      ctx.restore();
+    }
+  }
+}
+
+function loadBg(d, onReady) {
+  const vtt = d.vtt || null;
+  const key = vtt && vtt.bg ? vtt.bg : null;
+  if (!key) {
+    bgCache = { key: null, img: null, failed: false };
+    onReady();
+    return;
+  }
+  if (bgCache.key === key && (bgCache.img || bgCache.failed)) {
+    onReady();
+    return;
+  }
+  const img = new Image();
+  img.onload = () => { bgCache = { key, img, failed: false }; onReady(); };
+  img.onerror = () => {
+    // Fallback: pull embedded base64 directly from battle.dd2vtt if static image isn't extracted yet
+    fetch("battle.dd2vtt", { cache: "no-store" })
+      .then(r => r.json())
+      .then(doc => {
+        if (!doc || !doc.image) throw new Error("missing image");
+        const im2 = new Image();
+        im2.onload = () => { bgCache = { key, img: im2, failed: false }; onReady(); };
+        im2.onerror = () => { bgCache = { key, img: null, failed: true }; onReady(); };
+        im2.src = doc.image.startsWith("data:") ? doc.image : ("data:image/png;base64," + doc.image);
+      })
+      .catch(() => { bgCache = { key, img: null, failed: true }; onReady(); });
+  };
+  img.src = key.startsWith("/") ? key : key;
+}
+
 function draw(d) {
+  currentData = d;
   document.title = (d.scene || '战场地图') + ' · 战场地图';
   document.getElementById("scene").textContent = d.scene;
-  document.getElementById("meta").textContent = d.time + (d.round ? ` · 第 ${d.round} 轮` : " · 未进入战斗");
+  const vtt = d.vtt || null;
+  const portals = (vtt && vtt.portals) || [];
+  const doorSummary = portals.length ? " · 门 " + portals.map((p, i) => `#${p.index || i + 1}${p.closed !== false ? "关" : "开"}`).join(" ") : "";
+  document.getElementById("meta").textContent = d.time + (d.round ? ` · 第 ${d.round} 轮` : " · 未进入战斗") + doorSummary;
   document.getElementById("note").textContent = d.note || "";
+
   const W = PAD + d.cols * C + 8, H = PAD + d.rows * C + 8;
+  const k = Math.max(0.6, Math.min(1, 940 / W));
+  const stage = document.getElementById("stage");
+  stage.style.width = Math.round(W * k) + "px";
+  stage.style.height = Math.round(H * k) + "px";
+
   const svg = document.getElementById("map");
   svg.innerHTML = "";
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  // 一格固定 5 尺；图大就缩小格子（最小六成），再大就出滚动条
-  const k = Math.max(0.6, Math.min(1, 940 / W));
   svg.setAttribute("width", Math.round(W * k));
   svg.setAttribute("height", Math.round(H * k));
+
   const defs = el("defs", {}, svg);
   const g = el("radialGradient", { id: "glow" }, defs);
-  el("stop", { offset: "0%", "stop-color": "#f0a04b", "stop-opacity": ".55" }, g);
-  el("stop", { offset: "50%", "stop-color": "#f0a04b", "stop-opacity": ".22" }, g);
+  el("stop", { offset: "0%", "stop-color": "#f0a04b", "stop-opacity": ".48" }, g);
+  el("stop", { offset: "55%", "stop-color": "#f0a04b", "stop-opacity": ".16" }, g);
   el("stop", { offset: "100%", "stop-color": "#f0a04b", "stop-opacity": "0" }, g);
-  const rock = el("pattern", { id: "rock", width: 12, height: 12, patternUnits: "userSpaceOnUse" }, defs);
-  el("rect", { width: 12, height: 12, fill: "#4b3a33" }, rock);
-  el("path", { d: "M0 12 L12 0 M-3 3 L3 -3 M9 15 L15 9", stroke: "#2f2420", "stroke-width": 2 }, rock);
 
-  el("rect", { x: PAD, y: PAD, width: d.cols * C, height: d.rows * C, fill: "#1d1e1b" }, svg);
-  const T = k => expand((d.terrain || {})[k] || []);
-  // fire 可写 "G8" 或 {cell, bright, dim}；字符串按无光圈处理
+  const hasBg = Boolean(vtt && vtt.bg);
+  const T = key => expand((d.terrain || {})[key] || []);
   const FIRE = T("fire").map(f => typeof f === "string" ? { cell: f, bright: 0, dim: 0 } : f);
-  for (const [k, col] of [["water", "#1f3a4f"], ["deep", "#142838"], ["boat", "#6b4f33"]]) for (const c of T(k)) { const p = parse(c); el("rect", { x: PAD + p.x * C, y: PAD + p.y * C, width: C, height: C, fill: col }, svg); }
+
+  if (!hasBg) {
+    const rock = el("pattern", { id: "rock", width: 12, height: 12, patternUnits: "userSpaceOnUse" }, defs);
+    el("rect", { width: 12, height: 12, fill: "#4b3a33" }, rock);
+    el("path", { d: "M0 12 L12 0 M-3 3 L3 -3 M9 15 L15 9", stroke: "#2f2420", "stroke-width": 2 }, rock);
+    for (const [key, col] of [["water", "#1f3a4f"], ["deep", "#142838"], ["boat", "#6b4f33"]]) {
+      for (const c of T(key)) { const p = parse(c); el("rect", { x: PAD + p.x * C, y: PAD + p.y * C, width: C, height: C, fill: col }, svg); }
+    }
+    for (const c of T("cliff")) { const p = parse(c); el("rect", { x: PAD + p.x * C, y: PAD + p.y * C, width: C, height: C, fill: "url(#rock)" }, svg); }
+    for (const c of T("wagon")) {
+      const p = parse(c), x = PAD + p.x * C, y = PAD + p.y * C;
+      el("rect", { x: x + 6, y: y + 10, width: C - 12, height: C - 20, rx: 4, fill: "#7a5a3a", stroke: "#2b1f14", "stroke-width": 2 }, svg);
+      el("path", { d: `M${x + 6} ${y + 18} Q${x + C / 2} ${y + 2} ${x + C - 6} ${y + 18}`, fill: "#c9bb98", stroke: "#2b1f14", "stroke-width": 1.5 }, svg);
+      for (const wx of [x + 12, x + C - 12]) el("circle", { cx: wx, cy: y + C - 10, r: 5, fill: "#2b1f14" }, svg);
+    }
+    for (const c of T("mule")) {
+      const { cx, cy } = center(c);
+      el("ellipse", { cx, cy: cy + 2, rx: 15, ry: 9, fill: "#8a7a66" }, svg);
+      el("ellipse", { cx: cx + 15, cy: cy - 6, rx: 6, ry: 5, fill: "#8a7a66" }, svg);
+      el("path", { d: `M${cx + 16} ${cy - 11} l2 -8 l2 8 M${cx + 12} ${cy - 11} l1 -7 l2 7`, stroke: "#8a7a66", "stroke-width": 2, fill: "none" }, svg);
+      for (const lx of [-9, -3, 6, 11]) el("line", { x1: cx + lx, y1: cy + 9, x2: cx + lx, y2: cy + 18, stroke: "#8a7a66", "stroke-width": 2.5 }, svg);
+    }
+  }
+
   for (const f of FIRE) {
     const { cx, cy } = center(f.cell);
-    el("circle", { cx, cy, r: (f.bright + f.dim) / (window.SCALE || 5) * C + C / 2, fill: "url(#glow)" }, svg);
+    if (f.bright || f.dim) {
+      el("circle", { cx, cy, r: (f.bright + f.dim) / (window.SCALE || 5) * C + C / 2, fill: "url(#glow)" }, svg);
+    }
+    if (!hasBg) {
+      el("path", { d: `M${cx - 10} ${cy + 12} L${cx + 10} ${cy + 12} M${cx - 8} ${cy + 15} L${cx + 8} ${cy + 9}`, stroke: "#5a3a22", "stroke-width": 4 }, svg);
+      el("path", { d: `M${cx} ${cy - 16} C${cx + 12} ${cy - 4} ${cx + 9} ${cy + 10} ${cx} ${cy + 10} C${cx - 9} ${cy + 10} ${cx - 12} ${cy - 4} ${cx} ${cy - 16} Z`, fill: "#f0a04b" }, svg);
+      el("path", { d: `M${cx} ${cy - 6} C${cx + 6} ${cy + 1} ${cx + 4} ${cy + 9} ${cx} ${cy + 9} C${cx - 4} ${cy + 9} ${cx - 6} ${cy + 1} ${cx} ${cy - 6} Z`, fill: "#ffe08a" }, svg);
+    }
   }
-  for (let x = 0; x <= d.cols; x++) el("line", { x1: PAD + x * C, y1: PAD, x2: PAD + x * C, y2: PAD + d.rows * C, stroke: "#3a3a33", "stroke-width": 1 }, svg);
-  for (let y = 0; y <= d.rows; y++) el("line", { x1: PAD, y1: PAD + y * C, x2: PAD + d.cols * C, y2: PAD + y * C, stroke: "#3a3a33", "stroke-width": 1 }, svg);
+
+  const gridStroke = hasBg ? "rgba(233, 226, 208, 0.16)" : "#3a3a33";
+  for (let x = 0; x <= d.cols; x++) el("line", { x1: PAD + x * C, y1: PAD, x2: PAD + x * C, y2: PAD + d.rows * C, stroke: gridStroke, "stroke-width": 1 }, svg);
+  for (let y = 0; y <= d.rows; y++) el("line", { x1: PAD, y1: PAD + y * C, x2: PAD + d.cols * C, y2: PAD + y * C, stroke: gridStroke, "stroke-width": 1 }, svg);
   for (let x = 0; x < d.cols; x++) el("text", { x: PAD + x * C + C / 2, y: PAD - 9, "text-anchor": "middle", class: "coord" }, svg).textContent = colName(x);
   for (let y = 0; y < d.rows; y++) el("text", { x: PAD - 8, y: PAD + y * C + C / 2 + 4, "text-anchor": "end", class: "coord" }, svg).textContent = y + 1;
 
-  for (const c of T("cliff")) { const p = parse(c); el("rect", { x: PAD + p.x * C, y: PAD + p.y * C, width: C, height: C, fill: "url(#rock)" }, svg); }
-  for (const c of T("wagon")) {
-    const p = parse(c), x = PAD + p.x * C, y = PAD + p.y * C;
-    el("rect", { x: x + 6, y: y + 10, width: C - 12, height: C - 20, rx: 4, fill: "#7a5a3a", stroke: "#2b1f14", "stroke-width": 2 }, svg);
-    el("path", { d: `M${x + 6} ${y + 18} Q${x + C / 2} ${y + 2} ${x + C - 6} ${y + 18}`, fill: "#c9bb98", stroke: "#2b1f14", "stroke-width": 1.5 }, svg);
-    for (const wx of [x + 12, x + C - 12]) el("circle", { cx: wx, cy: y + C - 10, r: 5, fill: "#2b1f14" }, svg);
-  }
-  for (const c of T("mule")) {
-    const { cx, cy } = center(c);
-    el("ellipse", { cx, cy: cy + 2, rx: 15, ry: 9, fill: "#8a7a66" }, svg);
-    el("ellipse", { cx: cx + 15, cy: cy - 6, rx: 6, ry: 5, fill: "#8a7a66" }, svg);
-    el("path", { d: `M${cx + 16} ${cy - 11} l2 -8 l2 8 M${cx + 12} ${cy - 11} l1 -7 l2 7`, stroke: "#8a7a66", "stroke-width": 2, fill: "none" }, svg);
-    for (const lx of [-9, -3, 6, 11]) el("line", { x1: cx + lx, y1: cy + 9, x2: cx + lx, y2: cy + 18, stroke: "#8a7a66", "stroke-width": 2.5 }, svg);
-  }
-  for (const f of FIRE) {
-    const { cx, cy } = center(f.cell);
-    el("path", { d: `M${cx - 10} ${cy + 12} L${cx + 10} ${cy + 12} M${cx - 8} ${cy + 15} L${cx + 8} ${cy + 9}`, stroke: "#5a3a22", "stroke-width": 4 }, svg);
-    el("path", { d: `M${cx} ${cy - 16} C${cx + 12} ${cy - 4} ${cx + 9} ${cy + 10} ${cx} ${cy + 10} C${cx - 9} ${cy + 10} ${cx - 12} ${cy - 4} ${cx} ${cy - 16} Z`, fill: "#f0a04b" }, svg);
-    el("path", { d: `M${cx} ${cy - 6} C${cx + 6} ${cy + 1} ${cx + 4} ${cy + 9} ${cx} ${cy + 9} C${cx - 4} ${cy + 9} ${cx - 6} ${cy + 1} ${cx} ${cy - 6} Z`, fill: "#ffe08a" }, svg);
-  }
-  for (const t of d.tokens) {
-    // size：占几格见方（大型 2、巨型 3），cell 是左上角
+  for (const t of d.tokens || []) {
     const n = t.size || 1, p0 = parse(t.cell), cx = PAD + p0.x * C + n * C / 2, cy = PAD + p0.y * C + n * C / 2;
-    if (n > 1) el("rect", { x: PAD + p0.x * C + 2, y: PAD + p0.y * C + 2, width: n * C - 4, height: n * C - 4, rx: 8, fill: "none", stroke: colors[t.side], "stroke-width": 2, "stroke-dasharray": "5 4" }, svg);
+    if (n > 1) el("rect", { x: PAD + p0.x * C + 2, y: PAD + p0.y * C + 2, width: n * C - 4, height: n * C - 4, rx: 8, fill: "none", stroke: colors[t.side] || "#b7a7cd", "stroke-width": 2, "stroke-dasharray": "5 4" }, svg);
     const grp = el("g", { class: "tok" }, svg);
-    el("circle", { cx, cy: cy - 4, r: 17, fill: colors[t.side], stroke: t.side === "enemy" ? "#4a1416" : "#111", "stroke-width": 2.5 }, grp);
+    el("circle", { cx, cy: cy - 3, r: 18, fill: "rgba(0,0,0,0.45)" }, grp);
+    el("circle", { cx, cy: cy - 4, r: 17, fill: colors[t.side] || "#b7a7cd", stroke: t.side === "enemy" ? "#4a1416" : "#111", "stroke-width": 2.5 }, grp);
     el("text", { x: cx, y: cy + 1, "text-anchor": "middle" }, grp).textContent = t.short;
-    el("text", { x: cx, y: cy + 23, "text-anchor": "middle", class: "lbl" }, grp).textContent = t.name + (t.alt ? ` ↑${t.alt}尺` : "");
+    const labelText = t.name + (t.alt ? ` ↑${t.alt}尺` : "");
+    const pillW = Math.max(28, labelText.length * 10 + 10);
+    el("rect", { x: cx - pillW / 2, y: cy + 13, width: pillW, height: 15, rx: 4, class: "pill" }, grp);
+    el("text", { x: cx, y: cy + 24, "text-anchor": "middle", class: "lbl" }, grp).textContent = labelText;
   }
+
   for (let y = 0; y < d.rows; y++) for (let x = 0; x < d.cols; x++) {
     const cell = colName(x) + (y + 1);
     const r = el("rect", { x: PAD + x * C, y: PAD + y * C, width: C, height: C, class: "cellhit", tabindex: 0, "aria-label": cell }, svg);
@@ -150,11 +403,14 @@ function draw(d) {
   }
   measureLayer = el("g", {}, svg);
 
+  renderCanvas(d, W, H, k);
+  loadBg(d, () => renderCanvas(d, W, H, k));
+
   const roster = document.getElementById("roster");
   roster.innerHTML = "";
-  for (const t of d.tokens) {
+  for (const t of d.tokens || []) {
     const li = document.createElement("li");
-    li.innerHTML = `<svg viewBox="0 0 30 30" width="30" height="30" style="min-width:0"><circle cx="15" cy="15" r="12" fill="${colors[t.side]}"/><text x="15" y="20" text-anchor="middle" style="font:700 13px var(--body);fill:#111">${t.short}</text></svg><span>${t.name}<small>${t.status}</small></span><span class="pos">${t.cell}${t.alt ? " ↑" + t.alt : ""}</span>`;
+    li.innerHTML = `<svg viewBox="0 0 30 30" width="30" height="30" style="min-width:0"><circle cx="15" cy="15" r="12" fill="${colors[t.side] || "#b7a7cd"}"/><text x="15" y="20" text-anchor="middle" style="font:700 13px var(--body);fill:#111">${t.short}</text></svg><span>${t.name}<small>${t.status || ""}</small></span><span class="pos">${t.cell}${t.alt ? " ↑" + t.alt : ""}</span>`;
     roster.appendChild(li);
   }
   for (const o of d.offmap || []) {
@@ -164,8 +420,8 @@ function draw(d) {
   }
   const legend = document.getElementById("legend");
   legend.innerHTML = (d.legend || [
-    ["#4b3a33", "崖壁，无法通行"], ["#7a5a3a", "货车，挡路并提供掩护"], ["#8a7a66", "骡子（拴着）"],
-    ["#f0a04b", "火堆：亮光 20 尺，昏光再 20 尺"], ["var(--pc)", "你"], ["var(--ally)", "同伴"], ["var(--enemy)", "敌人"]
+    ["#d4944c", "门（实线关闭 / 虚线敞开）"], ["#6ed2ff", "墙体与视线遮挡（点“墙线与门”可看）"],
+    ["#f0a04b", "火光 / 光源"], ["var(--pc)", "你"], ["var(--ally)", "同伴"], ["var(--enemy)", "敌人"]
   ]).map(([c, t]) => `<li><svg viewBox="0 0 30 30" width="30" height="30"><rect x="4" y="4" width="22" height="22" rx="4" fill="${c}"/></svg><span>${t}</span><span></span></li>`).join("");
 }
 
@@ -183,8 +439,23 @@ function pick(cell) {
 }
 function mark(cell) { const p = parse(cell); el("rect", { x: PAD + p.x * C + 2, y: PAD + p.y * C + 2, width: C - 4, height: C - 4, fill: "none", stroke: "#f0a04b", "stroke-width": 2.5 }, measureLayer); }
 document.getElementById("clearMeasure").addEventListener("click", () => { first = null; if (measureLayer) measureLayer.innerHTML = ""; document.getElementById("measureText").textContent = `点击两个格子量距离（${window.SCALE || 5} 尺一格，斜走也算 ${window.SCALE || 5} 尺）。`; });
+document.getElementById("toggleWalls").addEventListener("click", e => {
+  showWalls = !showWalls;
+  e.currentTarget.classList.toggle("active", showWalls);
+  if (currentData) {
+    const W = PAD + currentData.cols * C + 8, H = PAD + currentData.rows * C + 8;
+    renderCanvas(currentData, W, H, Math.max(0.6, Math.min(1, 940 / W)));
+  }
+});
+document.getElementById("toggleLights").addEventListener("click", e => {
+  forceDynamicLights = !forceDynamicLights;
+  e.currentTarget.classList.toggle("active", forceDynamicLights);
+  if (currentData) {
+    const W = PAD + currentData.cols * C + 8, H = PAD + currentData.rows * C + 8;
+    renderCanvas(currentData, W, H, Math.max(0.6, Math.min(1, 940 / W)));
+  }
+});
 
-// 每 2 秒读一次 positions.json，有变化就重画（主持改文件即实时显示）
 let lastText = null;
 function load() {
   fetch("positions.json", { cache: "no-store" }).then(r => r.text()).then(txt => {
@@ -193,7 +464,7 @@ function load() {
     lastText = txt;
     window.SCALE = d.scale || 5;
     first = null;
-    document.getElementById("measureText").textContent = `点击两个格子量距离（${SCALE} 尺一格，斜走也算 ${SCALE} 尺）。`;
+    document.getElementById("measureText").textContent = `点击两个格子量距离（${window.SCALE} 尺一格，斜走也算 ${window.SCALE} 尺）。`;
     draw(d);
   }).catch(() => {
     if (lastText) return;

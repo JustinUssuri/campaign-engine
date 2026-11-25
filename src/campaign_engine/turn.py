@@ -1938,6 +1938,9 @@ def apply_outputs(st, ctx):
     for path, text in ctx.files.items():
         (ROOT / path).parent.mkdir(parents=True, exist_ok=True)
         atomic_write(ROOT / path, text)
+    if 'maps/battle.dd2vtt' in ctx.files:
+        from . import dd2vtt
+        dd2vtt.extract_bg(ROOT, ctx.files['maps/battle.dd2vtt'])
     atomic_write(STATE, dump(st))
     if ctx.rolls and not rolls_logged(st['last_applied_event']):
         with ROLLS.open('a', encoding='utf-8') as fh:
