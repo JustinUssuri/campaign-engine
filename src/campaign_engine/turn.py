@@ -213,7 +213,8 @@ def item_rows(state, name, ents):
             owner = '、'.join(who(o) for o in I.owners(it)) or '未登记'
             from . import haul
             rows.append(f"{iid} {I.label(it)}{'（' + kind + '）' if kind else ''}：主人 {owner}，"
-                        f"在 {I.where_text(state, iid)}{extra}" + haul.extra(state, iid) + I.feed_description(state, iid))
+                        f"在 {I.where_text(state, iid)}{extra}" + haul.extra(state, iid) + I.feed_description(state, iid)
+                        + I.expiry_tag(state, it))
     return rows
 
 
@@ -797,15 +798,15 @@ def op_parser():
     a.add_argument('--terms')
     a = sub.add_parser('new-item')
     a.add_argument('item')
-    for k in ('--owner', '--in', '--qty', '--unit', '--kind', '--uses', '--note', '--spot', '--card', '--weight', '--type', '--team'):
-        a.add_argument(k, dest=k[2:] + ('_' if k == '--in' else ''), required=k == '--in')
+    for k in ('--owner', '--in', '--qty', '--unit', '--kind', '--uses', '--note', '--spot', '--card', '--weight', '--type', '--team', '--shelf-days'):
+        a.add_argument(k, dest=k[2:].replace('-', '_') + ('_' if k == '--in' else ''), required=k == '--in')
     a = sub.add_parser('drop-item')
     a.add_argument('item')
     a.add_argument('--why')
     a = sub.add_parser('edit-item')
     a.add_argument('item')
-    for k in ('--name', '--qty', '--uses', '--note', '--unit', '--kind', '--hp', '--card', '--weight', '--type', '--team'):
-        a.add_argument(k)
+    for k in ('--name', '--qty', '--uses', '--note', '--unit', '--kind', '--hp', '--card', '--weight', '--type', '--team', '--shelf-days'):
+        a.add_argument(k, dest=k[2:].replace('-', '_'))
     sub.add_parser('kit').add_argument('where', choices=['身上', '住处'])
     a = sub.add_parser('hold')
     a.add_argument('item')
@@ -869,7 +870,7 @@ def op_parser():
     return p
 
 
-NUMERIC = ('qty', 'uses', 'hp', 'n', 'eaters', 'due_day', 'next_day', 'until_day')  # 解析时统一转成数（E1553 new-item --qty 存成字符串）
+NUMERIC = ('qty', 'uses', 'hp', 'n', 'eaters', 'due_day', 'next_day', 'until_day', 'shelf_days')  # 解析时统一转成数（E1553 new-item --qty 存成字符串）
 
 
 def num(key, v):
@@ -1275,6 +1276,8 @@ def advance_shared(st, op, ctx, state0, ops):
     if danger is None and not op.get('stopped') and t1 == parse_when(op['to'], st, t0) and op.get('to_second') is not None:
         st['scene']['in_world_time']['second'] = op['to_second']
     out += EF.expire(st, ctx, op)
+    if t1 > t0:
+        out += I.expire_items(st, ctx)
     if danger is not None and EF.now(st) >= danger:
         stopped = '持续效果到期，行动风险改变'
         out.append('推进停在持续效果到期：提交，交给玩家')

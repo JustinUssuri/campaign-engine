@@ -417,7 +417,8 @@ def items_text(state, term):
     rows = []
     for iid, it in (state.get('items') or {}).items():
         rows.append(f"{iid} {I.label(it)}｜{I.where_text(state, iid)}"
-                    + ''.join(f"｜{k} {it[k]}{I.unit_of(it) if k == 'qty' else ''}" for k in ('qty', 'uses') if it.get(k) is not None))
+                    + ''.join(f"｜{k} {it[k]}{I.unit_of(it) if k == 'qty' else ''}" for k in ('qty', 'uses') if it.get(k) is not None)
+                    + I.expiry_tag(state, it))
     return '\n'.join(rows)
 
 

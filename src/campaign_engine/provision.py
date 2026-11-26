@@ -191,6 +191,16 @@ def supply(state, text=''):
         lines.append(clean(pc_gear))
     if habits := state.get('habits'):
         lines.append('【简化习惯】' + '；'.join(f'{k}（{v["when"]}→{v["do"]}）' for k, v in habits.items()))
+    expiring = []
+    if (cur_day := I._cur_day(state)) is not None:
+        watch = set(present) | {pid}
+        for iid, it in (state.get('items') or {}).items():
+            exp = it.get('expires_day')
+            if exp is not None and int(exp) <= cur_day + 1 and I.chain(state, iid)[-1] in watch:
+                tag = f'已腐坏D{exp}止' if cur_day > int(exp) else ('今日到期' if int(exp) == cur_day else f'D{exp}止')
+                expiring.append(f'{I.label(it)}({tag})')
+    if expiring:
+        lines.append('【临期食物】' + '、'.join(expiring))
 
     planned = None
     if getattr(WQ.todo, '__module__', '') == WQ.__name__ and getattr(WQ.background, '__module__', '') == WQ.__name__:

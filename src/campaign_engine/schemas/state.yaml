@@ -545,6 +545,7 @@ properties:
       properties:
         feed_days: {type: array, items: {type: integer}}
         retail_since_day: {type: integer, minimum: 1}
+        expires_day: {type: integer, minimum: 1}
         type: {type: string, minLength: 1}   # 货品表的键：重量、单位、种类、数据卡、默认部位、容量都从它来
         name: {type: string, minLength: 1}   # 独一件的小名或一句描述；货不写，显示类型名
         in: {type: string, minLength: 1, x-msg: 写地点 ID、容器物品 ID 或人}

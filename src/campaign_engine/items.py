@@ -325,12 +325,98 @@ def new_id(name):
     return 'item-' + hashlib.md5(name.encode()).hexdigest()[:8]
 
 
+def _cur_day(state):
+    t = (state.get('scene') or {}).get('in_world_time') or {}
+    if t.get('campaign_day') is not None:
+        return int(t['campaign_day'])
+    if t.get('elapsed_minutes_from_opening') is not None:
+        from .clock import split_clock
+        return split_clock(state, t['elapsed_minutes_from_opening'])[0]
+    return None
+
+
+def is_expired(state, it):
+    exp = it.get('expires_day')
+    day = _cur_day(state)
+    return exp is not None and day is not None and day > int(exp)
+
+
+def expiry_tag(state, it):
+    exp = it.get('expires_day')
+    if exp is None:
+        return ''
+    return f'｜已腐坏(D{exp}止)' if is_expired(state, it) else f'｜D{exp}止'
+
+
+def _check_fresh(state, iid, action='使用'):
+    it = items(state)[iid]
+    if is_expired(state, it):
+        raise SystemExit(f'{label(it)} 已于 D{it["expires_day"]} 过期腐坏，不能{action}（用 drop-item 清理，或推进时间自动清除）')
+
+
+def _apply_shelf_days(state, iid, shelf_days=None, cat=None):
+    it = items(state)[iid]
+    days = shelf_days if shelf_days is not None else tdef(it, cat).get('shelf_days')
+    if days is None:
+        return
+    days = int(days)
+    if days <= 0:
+        it.pop('expires_day', None)
+        return
+    day = _cur_day(state)
+    if day is not None:
+        it['expires_day'] = day + days
+
+
+def expire_items(state, ctx=None):
+    """推进过保质期（cur_day > expires_day）时自动删除过期物品；在场/随身的提示并记入 ctx.notes，远方静默清理。"""
+    day = _cur_day(state)
+    if day is None:
+        return []
+    its = items(state)
+    cat = catalog(ctx)
+    refs = world_refs()
+    pid = pov_id(state)
+    sc = state.get('scene') or {}
+    here = sc.get('location_id')
+    present = set(sc.get('present_entity_ids') or []) | {pid}
+    expired = [iid for iid, it in list(its.items())
+               if iid not in refs and it.get('expires_day') is not None and day > int(it['expires_day'])]
+    if not expired:
+        return []
+    out = []
+    for iid in expired:
+        it = its.get(iid)
+        if it is None:
+            continue
+        top = chain(state, iid)[-1]
+        local = top in present or top == here or holder(state, iid) in present
+        where_txt = where_text(state, iid) if local else ''
+        exp = it['expires_day']
+        name_txt = label(it, cat)
+        its.pop(iid)
+        for c in [k for k, v in its.items() if v.get('in') == iid]:
+            its[c]['in'] = it.get('in')
+        for v in its.values():
+            if iid in (v.get('team') or []):
+                v['team'] = [x for x in v['team'] if x != iid]
+        if local:
+            msg = f'{name_txt}（{where_txt}）已过 D{exp} 保质期，腐坏自动清理'
+            out.append(f'⚠ {msg}')
+            if ctx is not None:
+                ctx.notes.append(msg)
+    return out
+
+
 def add_item(state, name, owner, where, **kw):
+    shelf_days = kw.pop('shelf_days', None)
     iid = kw.pop('id', None) or new_id((name or kw.get('type') or '?') + str(len(items(state))))
     items(state)[iid] = {**({'name': name} if name else {}), 'owner': owner, 'in': where,
                          **{k: v for k, v in kw.items() if v is not None}}
     if kw.get('spot') == '售货角' and 'retail_since_day' not in kw:
         items(state)[iid]['retail_since_day'] = state['scene']['in_world_time']['campaign_day']
+    if 'expires_day' not in kw:
+        _apply_shelf_days(state, iid, shelf_days=shelf_days)
     return iid
 
 
@@ -731,6 +817,7 @@ def use(state, op, ctx):
     """use 物品 [N]：用掉 N（qty 或 uses），用完就删。"""
     iid = find_item(state, op['item'])
     _require_accessible(state, iid, '使用')
+    _check_fresh(state, iid, '使用')
     it = items(state)[iid]
     n = float(op.get('n') or 1)
     key = 'uses' if 'uses' in it else 'qty'
@@ -857,6 +944,7 @@ def sell(state, op, ctx):
             raise SystemExit('sell --export 要写 --why，说明已落实的买家外运依据')
     iid = find_item(state, op['item'])
     _require_accessible(state, iid, '卖出')
+    _check_fresh(state, iid, '卖出')
     it = items(state)[iid]
     name = label(it)
     price, note = priced(state, {**op, 'item': it.get('type') or name}, ctx, it.get('qty') or 1,
@@ -882,16 +970,19 @@ def consign(state, op, ctx):
 
 
 def new_item(state, op, ctx):
-    """new-item 名字 --owner 谁 --in 哪 [--type 类型] [--qty --uses --note --spot --team 牲口,…]：别人送的、捡到的、做出来的。
+    """new-item 名字 --owner 谁 --in 哪 [--type 类型] [--qty --uses --note --spot --team 牲口,… --shelf-days N]：别人送的、捡到的、做出来的。
     类型照名字在货品表里找，找不到写 --type（通用类型：信、书、本子、饰品、纪念品、衣物、杂物…）；重量、单位、种类、数据卡在类型上。
     没有货品表的旧存档照旧：--unit --kind --card --weight 写在物品上（不写 --kind 照物价表那行带；E2649 雷蒙德那袋漏了 kind 没扣）。"""
     owner = person(op.get('owner') or pov_name(state), state=state) or op.get('owner')
     where = place_of(state, op['in'])
+    shelf_days = int(op['shelf_days']) if op.get('shelf_days') is not None else None
+    if shelf_days is not None and shelf_days < 0:
+        raise SystemExit('--shelf-days 不能小于 0（写 0 表示无保质期）')
     typed = typed_fields(state, op, ctx, op['item'])
     if typed:
         team_ = [find_item(state, x) for x in re.split(r'[,，、]', op['team'])] if op.get('team') else None
         iid = add_item(state, typed['name'], owner, where, type=typed['type'], qty=op.get('qty'), uses=op.get('uses'),
-                       note=op.get('note'), spot=op.get('spot'), team=team_, since=ctx.event_id)
+                       note=op.get('note'), spot=op.get('spot'), team=team_, since=ctx.event_id, shelf_days=shelf_days)
         check_room(state, iid, where)
         return [f'新物品 {iid} {label(items(state)[iid])}（{where_text(state, iid)}）'] + merge(state, iid, ctx)
     kind = op.get('kind')
@@ -899,7 +990,7 @@ def new_item(state, op, ctx):
         from . import prices as PR
         kind = (PR.quote(op['item'], state['scene'].get('location_id'), 1, PR.table_for(ctx)) or {}).get('kind')
     iid = add_item(state, op['item'], owner, where, qty=op.get('qty'), unit=op.get('unit'), kind=kind, uses=op.get('uses'),
-                   note=op.get('note'), spot=op.get('spot'), since=ctx.event_id)
+                   note=op.get('note'), spot=op.get('spot'), since=ctx.event_id, shelf_days=shelf_days)
     if any(op.get(k) is not None for k in ('card', 'weight')):
         edit_item(state, {'item': iid, **{k: op.get(k) for k in ('card', 'weight')}}, ctx)
     return [f'新物品 {iid} {op["item"]}（{where_text(state, iid)}）']
@@ -922,7 +1013,7 @@ LEGACY_FIELDS = ('unit', 'kind', 'card', 'weight')
 
 
 def edit_item(state, op, ctx):
-    """edit-item 物品 --name/--qty/--uses/--note/--hp/--team 牲口,…/--type 类型：改实例的状态；重量、单位、种类、数据卡在类型上
+    """edit-item 物品 --name/--qty/--uses/--note/--hp/--team 牲口,…/--type 类型/--shelf-days N：改实例的状态；重量、单位、种类、数据卡在类型上
     （货品表，场外维护）。旧东西（没写 type）照旧可改 --unit/--kind/--card/--weight。"""
     iid = find_item(state, op['item'])
     _require_accessible(state, iid, '修改')
@@ -943,6 +1034,13 @@ def edit_item(state, op, ctx):
         team_ = [find_item(state, x) for x in re.split(r'[,，、]', op['team']) if x]
         out.append(f'{label(it)}.team: {it.get("team")}→{team_}')
         it['team'] = team_
+    if op.get('shelf_days') is not None:
+        days = int(op['shelf_days'])
+        if days < 0:
+            raise SystemExit('--shelf-days 不能小于 0（写 0 表示取消保质期）')
+        old_exp = it.get('expires_day')
+        _apply_shelf_days(state, iid, shelf_days=days)
+        out.append(f'{label(it)}.expires_day: {old_exp}→{it.get("expires_day")}')
     for k in ('name', 'qty', 'uses', 'note', 'unit', 'kind', 'hp', 'card', 'weight'):
         if op.get(k) is not None:
             v = op[k]
@@ -1277,7 +1375,7 @@ def eat_rations(state, eaters, ctx, day, why='赶路', who=None):
     pid = pov_id(state)
     mine = lambda i, v: holder(state, i) == pid or (holder(state, i) is None and v.get('owner') == pid
                                                           and chain(state, i)[-1] == here and any(cart(c) for c in chain(state, i)[:-1]))
-    candidates = ration_candidates(state, who) if who else [i for i, v in its.items() if kind_of(v, cat) == 'ration' and mine(i, v)]
+    candidates = ration_candidates(state, who) if who else [i for i, v in its.items() if kind_of(v, cat) == 'ration' and not is_expired(state, v) and mine(i, v)]
     for iid in candidates:
         it = its[iid]
         take = min(need, it.get('qty') or 0)
@@ -1312,7 +1410,7 @@ def _deduct_ration_lb(state, need_lb, ctx, day, why='在野外'):
     pid = pov_id(state)
     mine = lambda i, v: holder(state, i) == pid or (holder(state, i) is None and v.get('owner') == pid
                                                           and chain(state, i)[-1] == here and any(cart(c) for c in chain(state, i)[:-1]))
-    candidates = [i for i, v in its.items() if kind_of(v, cat) == 'ration' and mine(i, v)]
+    candidates = [i for i, v in its.items() if kind_of(v, cat) == 'ration' and not is_expired(state, v) and mine(i, v)]
     taken_lb = 0.0
     out = []
     need_qty = num(need_lb / 2.0)
@@ -1502,5 +1600,5 @@ def ration_candidates(state, who):
     """行程：只用该人的口粮，允许同处的车/船容器，不暗借同伴的。"""
     here = state['scene']['location_id']
     pid = pov_id(state)
-    return [i for i,v in (state.get('items') or {}).items() if kind_of(v)=='ration' and who in owners(v)
-            and (holder(state,i)==who or chain(state,i)[-1] in (pid,here))]
+    return [i for i, v in (state.get('items') or {}).items() if kind_of(v) == 'ration' and not is_expired(state, v)
+            and who in owners(v) and (holder(state, i) == who or chain(state, i)[-1] in (pid, here))]
