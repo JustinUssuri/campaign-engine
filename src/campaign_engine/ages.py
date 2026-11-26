@@ -161,8 +161,9 @@ def unregistered(world_text, tab, ents):
             if not ids:
                 continue
             nid, gap = ids[-1].group(), line[ids[-1].end():m.start()]
-            best = max(((gap.rfind(n), eid) for n, eid in names if n in gap  # “塞夫顿的女儿”：说的是别人
-                        and not gap[gap.rfind(n) + len(n):].startswith('的')), default=None)
+            sent = gap.rsplit('。', 1)[-1]
+            best = max(((sent.rfind(n), eid) for n, eid in names if n in sent  # “塞夫顿的女儿”：说的是别人；跨句号不抢前句人名
+                        and not sent[sent.rfind(n) + len(n):].startswith('的')), default=None)
             if best:
                 nid = best[1]
             if nid in ents and nid not in tab:

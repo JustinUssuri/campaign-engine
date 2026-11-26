@@ -6,7 +6,7 @@
   上次  最近一次跟她来往（日志现算），隔了一天以上才给
 谁写：主持当回合写（载荷 心境: / 关系: / facts 的 resolve）；漏的由增量人物复核（子代理 people-keeper）从裁决里补，
 每条引用他在场或有 NPC判断的事件，引擎核对。引擎自动标“可能是里程碑”的回合排进队列，过一天交给整理。
-看得见的改动（关系、来历、说开了的心里、现状）记进 sessions/people-log.jsonl，维护时自己审（relation review）。"""
+关系与来历写入即直接生效，不再要求人工 relation review 放行；如有误记可在后续回合或补登纠正。"""
 import json
 import hashlib
 import os
@@ -19,7 +19,6 @@ from .config import pov_id
 from .store import ROOT, read_text
 
 RELATIONS = ROOT / 'sessions' / 'relations.yaml'
-PLOG = ROOT / 'sessions' / 'people-log.jsonl'
 QUEUE = ROOT / 'sessions' / 'people-queue.jsonl'
 DUR = {'轻': 3, '中': 15, '重': 30}   # 短的心里默认几天到期
 NEED = 5                              # 有他反应的回合累计到几个，自动排进整理建关系
@@ -107,9 +106,10 @@ def roles_now(rec):
 
 
 def change_relation(rels, a, b, item, src, by, first=False):
-    """加 / 止一个角色，或加一条来历。返回给审的记录（看得见的改动）。"""
+    """加 / 止一个角色，或加一条来历；写入即生效。"""
     rec, a, b = pair(rels, a, b)
-    rec = rec or {'关系': [], '来历': [], '生效': not first}
+    rec = rec or {'关系': [], '来历': [], '生效': True}
+    rec['生效'] = True
     rels.setdefault(a, {})[b] = rec
     if item.get('加'):
         if any(r['角色'] == item['加'] for r in roles_now(rec)):
@@ -557,9 +557,6 @@ def add(state, text, first=False):
             for nid, kv in status.items():
                 st.setdefault('npc_status', {}).setdefault(nid, {}).update(kv)
             stage(ROOT / 'state.yaml', yaml.safe_dump(st, allow_unicode=True, sort_keys=False, width=1000))
-        if logs:
-            stage(PLOG, (read_text(PLOG) if PLOG.exists() else '') + ''.join(
-                json.dumps({**x, 'time': stamp()}, ensure_ascii=False) + '\n' for x in logs))
         applied.update({key: True for key in pending_keys})
         stage(applied_path, json.dumps(applied, ensure_ascii=False))
         from .transaction import mutate
@@ -592,41 +589,3 @@ def mark_done(state):
             atomic_write(QUEUE, read_text(QUEUE) + json.dumps({'done': ids, 'time': stamp()}, ensure_ascii=False) + '\n')
     path.unlink(missing_ok=True)
     return f'已登记（{len(ids)} 条）'
-
-
-def log_rows():
-    return [json.loads(x) for x in read_text(PLOG).splitlines() if x.strip()] if PLOG.exists() else []
-
-
-def pending_reviews():
-    rows = log_rows()
-    seen = {r['n'] for r in rows if r.get('reviewed')}
-    return [(i, r) for i, r in enumerate(rows) if not r.get('reviewed') and i not in seen]
-
-
-def review(state, ok=False):
-    """relation review [--ok]：看得见的改动（关系、来历、约定、现状、说开了的心里），还没审的列给维护；--ok 全部记为审过，
-    首批的关系一并生效。不同意的在维护里改回（relations.yaml、npc_status、backfill 补一条 resolve）。"""
-    if role_now() != '维护':
-        raise SystemExit('relation review 在维护会话里用（role 维护）')
-    from .store import atomic_write, locked
-    todo_rows = pending_reviews()
-    if not ok:
-        if not todo_rows:
-            return '没有要审的'
-        ents = ents_now()
-        out = []
-        for nid in dict.fromkeys(r['npc'] for _, r in todo_rows):
-            out.append(f'{name(ents, nid)}：')
-            pid = pov_id()
-            out += [f"  #{i} {r['kind']}｜" + (f"对{name(ents, r['to'])}：" if r.get('to') not in (None, pid) else '')
-                    + f"{r['what']}（{r['src']}，{r['by']}）" for i, r in todo_rows if r['npc'] == nid]
-        return '\n'.join(out)
-    with locked():
-        rels = relations()
-        for rec in (x for v in rels.values() for x in v.values()):
-            rec['生效'] = True
-        atomic_write(RELATIONS, yaml.safe_dump(rels, allow_unicode=True, sort_keys=False, width=1000))
-        atomic_write(PLOG, read_text(PLOG) + ''.join(json.dumps({'reviewed': True, 'n': i, 'time': stamp()}, ensure_ascii=False)
-                                                     + '\n' for i, _ in todo_rows))
-    return f'审过 {len(todo_rows)} 条；关系都已生效'

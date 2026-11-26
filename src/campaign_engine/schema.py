@@ -139,6 +139,8 @@ def budget_warnings(state):
     b = schema().get('x-budgets') or {}
     out = []
     for q in state.get('quests') or []:
+        if q.get('quest_version'):
+            continue
         if 'quest_each' in b and ybytes(q) > b['quest_each']:
             out.append(f"任务 {q.get('id')} {ybytes(q)} 字节 > 预算 {b['quest_each']}：只留当前要点")
     for iid, it in (state.get('items') or {}).items():

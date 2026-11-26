@@ -238,9 +238,9 @@ def window_stats(events, turns):
     from . import oldrec
     ents, miss = entities(), []
     for e in events:  # 主持写法变了引擎认不出说话人，谁听到、谁说过就跟着错（E1950–E2083 七八成认不出，没人发现）
-        for raw in oldrec.JUDGE.findall(e.get('ruling') or ''):
-            if not any(oldrec.name_id(x, resolve, ents) for x in oldrec.judge_head(raw)[0]):
-                miss.append(f"{e['id']} {raw[:12]}")
+        skip = oldrec.combat_names_from_event(e)
+        for name in oldrec.unregistered_speakers(e.get('ruling'), resolve, ents, skip):
+            miss.append(f"{e['id']} {name[:12]}")
     out['NPC判断认不出说话人'] = f'{len(miss)}' + (f"（{'；'.join(miss[-4:])}；没登记的路人不用管）" if miss else '')
     # Accept the former four-tuples for callers outside stats().
     rows = [r if isinstance(r, dict) else {'t': r[0], 'outer_calls': r[1], 'ctx': r[2], 'events': r[3]}
@@ -667,12 +667,11 @@ def main(argv=None, *, before_run=None):
     er = sub.add_parser('errata')  # 勘误：add <<yaml（维护直接记，不等游戏回合）、list [E####]
     er.add_argument('action', choices=['add', 'list'])
     er.add_argument('id', nargs='?')
-    rl = sub.add_parser('relation')  # 人物：view npc [--init]、add <<yaml [--first]、done、review [--ok]、queue
-    rl.add_argument('action', choices=['view', 'add', 'done', 'review', 'queue'])
+    rl = sub.add_parser('relation')  # 人物：view npc [--init]、add <<yaml [--first]、done、queue
+    rl.add_argument('action', choices=['view', 'add', 'done', 'queue'])
     rl.add_argument('id', nargs='?')
     rl.add_argument('--init', action='store_true')
     rl.add_argument('--first', action='store_true')
-    rl.add_argument('--ok', action='store_true')
     ps = sub.add_parser('persona')  # 性格：show 名字（写好的或骰的骨架）、roll 名字 [--slot 栏 --why …]（engine/persona.py）
     ps.add_argument('action', choices=['show', 'roll'])
     ps.add_argument('who')
@@ -969,8 +968,6 @@ def run(a):
             out = PP.add(state, sys.stdin.read(), first=a.first)
         elif a.action == 'done':
             out = PP.mark_done(state)
-        elif a.action == 'review':
-            out = PP.review(state, ok=a.ok)
         else:
             rows = PP.queue_snapshot()
             out = '\n'.join(f"{r['id']} {r['npc']}：{r['why']}（{r['event']}）" for r in rows) or '没有排着的'
@@ -1087,7 +1084,7 @@ def writes(a):
     if c == 'agenda':
         return a.action in ('mark', 'register', 'move') or a.id in ('set', 'hoard', 'draw') or (a.action == 'relief' and a.id == 'review')
     if c == 'relation':
-        return a.action in ('add', 'done') or (a.action == 'review' and a.ok)
+        return a.action in ('add', 'done')
     if c == 'errata':
         return a.action == 'add'
     if c == 'persona':

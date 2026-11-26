@@ -1,60 +1,12 @@
-"""例行维护（计划 E1687 3.9 / 阶段 5）：什么时候该整理收件箱，和维护会话里一并做的审计。
-正式存档按例行核对回执计算后台派发周期。旧存档在维护盘点时仍可查看收件箱间隔。
-审计只报不改：过时的“未登场”、早过期没结的安排、git 散对象、state 体积、派生缓存；改动照 docs/maintenance.md 在维护里做。"""
+"""例行审计（v5 零人工维护）：只报真正需要关注的异常（过期安排、git 散对象、state 体积、人物/性格覆盖）；
+不再保留废弃的 inbox / maintenance-review / 未登场 / 长线任务静态催办。"""
 import re
 import subprocess
 
 from .config import pov_id
-from .store import ROOT, read_events, read_text
+from .store import ROOT, read_events
 
-INBOX_MAX = 60
-EVERY = 150
 LOOSE_LIMIT = 2000
-
-
-def last_cleanup_event(state):
-    return None
-
-
-def due(state):
-    return ''
-
-
-def stale_unseen_rows(state):
-    """world/ 里还标“未登场”、其实已经当面出现过（事件的 present）的人：[(相对路径, npc_id, 首次在场事件)]。"""
-    marked = {}
-    for p in sorted((ROOT / 'world').rglob('*.md')):
-        for m in re.finditer(r'(npc-[\w-]+)，未登场', read_text(p)):
-            marked.setdefault(m.group(1), p.relative_to(ROOT).as_posix())
-    if not marked:
-        return []
-    first = {}
-    for e in read_events(state):
-        for t in e.get('present') or []:
-            if t in marked and t not in first:
-                first[t] = e['id']
-    return [(marked[k], k, first[k]) for k in sorted(first)]
-
-
-def stale_unseen(state):
-    """world/ 里还标“未登场”、其实已经当面出现过（事件的 present）的人。只是被提到不算。"""
-    return [f'{k}（{rel}）标未登场，{ev} 已在场' for rel, k, ev in stale_unseen_rows(state)]
-
-
-def stale_unseen_files(state):
-    """为已当面出现过的 NPC 去掉“，未登场”标记，返回 {相对路径: 新内容}。"""
-    by_file = {}
-    for rel, nid, _ev in stale_unseen_rows(state):
-        by_file.setdefault(rel, []).append(nid)
-    updates = {}
-    for rel, nids in by_file.items():
-        text = read_text(ROOT / rel)
-        updated = text
-        for nid in nids:
-            updated = re.sub(rf'({re.escape(nid)})，未登场', r'\1', updated)
-        if updated != text:
-            updates[rel] = updated
-    return updates
 
 
 def overdue(state, days=30):
@@ -64,32 +16,6 @@ def overdue(state, days=30):
     return [f"{sid}（{s['kind']}，第{s['due_day']}天）" for sid, s in (state.get('schedule') or {}).items()
             if s.get('kind') == 'once' and s.get('status') in ('active', 'due')
             and s.get('due_day') is not None and s['due_day'] < day - days]
-
-
-def idle_quest_rows(state, events, days=20):
-    """仍在任务表中、超过 days 天无有效标签的任务。"""
-    quests = [q for q in state.get('quests') or [] if not (q.get('quest_version') and q.get('status') in ('open', 'shelved'))]
-    if not quests:
-        return []
-    from .clock import split_clock
-    day = split_clock(state)[0]
-    ids = {q['id'] for q in quests}
-    last = {}
-    for e in reversed(events):
-        tags = ids.intersection(e.get('tags') or ())
-        if tags and (m := re.match(r'day (\d+)', e.get('clock_to') or '')):
-            for qid in tags:
-                last[qid] = (int(m.group(1)), e.get('id'))
-            ids.difference_update(tags)
-            if not ids:
-                break
-    return [(q, *last.get(q['id'], (None, None))) for q in quests
-            if (last.get(q['id'], (0, None))[0]) < day - days]
-
-
-def idle_quests(state, days=20):
-    return [f"{q['id']} {q.get('title', '')}（{'第%d天' % day if day is not None else '没挂过'}）"
-            for q, day, _ in idle_quest_rows(state, read_events(state), days)]
 
 
 def loose_objects():
@@ -123,12 +49,8 @@ def report(state, rebuild=False):
     from .world import text as world_text
 
     out = []
-    if s := stale_unseen(state):
-        out.append(f'过时的“未登场” {len(s)}：' + '；'.join(s[:15]) + '（照出处在 world/ 里去掉“未登场”）')
     if o := overdue(state):
         out.append(f'过期一个月以上还开着的安排 {len(o)}：' + '、'.join(o[:15]) + '（看日志：结了 done，不提了 drop）')
-    if q := idle_quests(state):
-        out.append(f'{len(q)}  个任务超过 20 天无关联标签：' + '、'.join(q[:15]) + '（对照任务的目标：做成了 quest resolve 发经验；还要做的写明卡在哪）')
     if (n := loose_objects()) is not None and n > LOOSE_LIMIT:
         out.append(f'git 散对象 {n}——超过 2,000：git gc')
     size = (ROOT / 'state.yaml').stat().st_size // 1024 if (ROOT / 'state.yaml').exists() else 0
@@ -143,7 +65,7 @@ def report(state, rebuild=False):
     out.append(persona_line(state))
     if repeated := style.saturated(recent_events(state, 120), entities(), style.world_grams(world_text())):
         out.append('近期重复措辞：' + '、'.join(repeated[:15]))
-    out.append('还要看：stats（每道检查的命中和只补字率）；relation review（看得见的关系改动，维护自己审）')
+    out.append('还要看：stats（每道检查的命中和只补字率）')
     return '\n'.join(out)
 
 
@@ -181,7 +103,7 @@ def world_people(state):
     crowded = [f'{PP.name(ents, k)}({n})' for k, n in sorted(long_moods.items(), key=lambda kv: -kv[1]) if n > 5]
     if crowded:
         out.append('长心境偏多（>5 条，核对已翻篇的 resolve）：' + '、'.join(crowded[:12]))
-    out.append(f'人物整理排着 {len(PP.queue_open())} 条；relation review 待审 {len(PP.pending_reviews())} 条')
+    out.append(f'人物整理排着 {len(PP.queue_open())} 条')
     return out
 
 

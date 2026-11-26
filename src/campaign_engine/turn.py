@@ -1585,6 +1585,8 @@ def gates(state, t, st, ctx, info):
     extra += [('hand', x) for x in hand_gate(state, st, t['ops'])]
     if issue := audience_split_issue(state, t['ops'], a.ruling, ents):
         extra.append(('audience', issue))
+    if issue := _unregistered_speaker_issue(state, st, a.ruling, ents):
+        extra.append(('speaker', issue))
     if a.narration:  # 正文在发给玩家之前查：仅保留幕后泄密、场外话、永久禁用套话与任务/地点闭环硬拦
         for sid in _unopened_adventure_sites(state, st, t['ops']):
             sname = ((ents.get(sid) or {}).get('names') or [sid])[0]
@@ -1779,8 +1781,6 @@ def _commit(state, narration, attempt):
     AP.record_cycle(state, st, eid, t['ops'])
     if rlogs:
         ctx.files['sessions/relations.yaml'] = yaml.safe_dump(rels, allow_unicode=True, sort_keys=False, width=1000)
-        ctx.files['sessions/people-log.jsonl'] = (PP.read_text(PP.PLOG) if PP.PLOG.exists() else '') + ''.join(
-            json.dumps({**x, 'time': PP.stamp()}, ensure_ascii=False) + '\n' for x in rlogs)
     qlines = PP.queue_text(marks, eid, t1)
     if qlines:
         ctx.files['sessions/people-queue.jsonl'] = (PP.read_text(PP.QUEUE) if PP.QUEUE.exists() else '') + \
@@ -1819,6 +1819,9 @@ def _commit(state, narration, attempt):
         transaction.finish()
     result = validate(st)
     result['git'] = git_commit(f"{eid} {tx['title']}")
+    if int(eid[1:]) % 20 == 0:
+        from . import audit
+        audit.auto_gc()
     result['calendar_date'] = st['scene']['in_world_time']['calendar_date']
     result['notes'] = warns + v4notes + (['开回合以后存档被别的会话改过（不是新事件，多半是维护）：动作已按最新存档算']
                                          if t.get('rev') and t['rev'] != base_rev else [])
@@ -1846,6 +1849,24 @@ def _commit(state, narration, attempt):
 
 
 SETUP_ONLY_OPS = {'kit', 'put', 'hold', 'shape', 'equip', 'unequip'}
+
+
+def _unregistered_speaker_issue(state0, st, ruling, ents):
+    """连续出现的具名 NPC 须先登记名册，避免长期出现“认不出说话人”并漏掉关系与知情归档。"""
+    from . import oldrec
+    combat_names = oldrec.combat_names_from_states(state0, st)
+    cand = oldrec.unregistered_speakers(ruling, resolve, ents, combat_names)
+    if not cand:
+        return None
+    seen = set()
+    for ev in recent_events(state0, 80):
+        skip = oldrec.combat_names_from_event(ev)
+        seen.update(oldrec.unregistered_speakers(ev.get('ruling'), resolve, ents, skip))
+    repeat = [n for n in cand if n in seen]
+    if not repeat:
+        return None
+    names = '、'.join(repeat)
+    return f'NPC判断（{names}）已在旧事件出现过却未登记名册：请先 turn more --new "npc-…={repeat[0]}" 登记后再提交'
 
 
 def audience_split_issue(state0, ops, ruling, ents):

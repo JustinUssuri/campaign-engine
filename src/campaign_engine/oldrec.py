@@ -80,6 +80,60 @@ def judges(ruling, resolve, ents):
     return out
 
 
+GENERIC_SPEAKER = re.compile(
+    r'^(?:路人|过客|行人|守卫|卫兵|士兵|兵丁|军士|车夫|脚夫|船夫|伙计|小二|摊主|店主|掌柜|'
+    r'学徒|帮工|侍者|杂役|农夫|渔夫|村民|镇民|矿工|工人|客人|商贩|群众|众人|大伙|大家|旁人)'
+    r'(?:[甲乙丙丁戊己0-9一二三四五六七八九十]*)$'
+)
+
+
+def combat_names_from_states(*states):
+    """从 state.combat.initiative_order 收集参战单位名。"""
+    names = set()
+    for st in states:
+        for e in ((st or {}).get('combat') or {}).get('initiative_order') or ():
+            if n := (e.get('name') or '').strip():
+                names.add(n)
+    return names
+
+
+def combat_names_from_event(ev):
+    """从单条事件的 ops/changes 提取战斗单位名（统计认不出说话人时跳过战斗怪/临时敌手）。"""
+    names = set()
+    ops = ev.get('ops') or ()
+    if not any(isinstance(o, dict) and o.get('op') == 'fight' for o in ops):
+        return names
+    for o in ops:
+        if not isinstance(o, dict) or o.get('op') != 'fight':
+            continue
+        for k in ('who', 'target', 'by'):
+            if isinstance(o.get(k), str) and o[k].strip():
+                names.add(o[k].strip())
+        for x in o.get('enemies') or o.get('targets') or ():
+            if isinstance(x, str) and x.strip():
+                names.add(re.split(r'[:：(@\s]', x.strip(), 1)[0])
+    for line in (ev.get('changes') or '').splitlines():
+        if m := re.match(r'^第 \d+ 轮，轮到 ([^（(\s]+)', line.strip()):
+            names.add(m.group(1))
+        if m := re.match(r'^加入：([^ \d（(]+|\S+?\d+)', line.strip()):
+            names.add(m.group(1))
+    return names
+
+
+def unregistered_speakers(ruling, resolve, ents, skip_names=()):
+    """找出裁决 NPC判断 中既未登记、又非泛称路人或参战单位的具名说话人列表（保序去重）。"""
+    skip = set(skip_names)
+    out = []
+    for raw in JUDGE.findall(ruling or ''):
+        for n in judge_head(raw)[0]:
+            s = n.strip()
+            if len(s) < 2 or s in skip or GENERIC_SPEAKER.match(s) or name_id(s, resolve, ents):
+                continue
+            if s not in out:
+                out.append(s)
+    return out
+
+
 def speaker_id(raw, resolve, ents):
     """说话人原文（'~奥马尔'、'旧船坞孩子们·阿穆'、'米拉，看做工'）→ 实体 ID：头一个认得出的名字（认不出给 None）。"""
     return next((r for n in judge_head(raw)[0] if (r := name_id(n, resolve, ents))), None)
