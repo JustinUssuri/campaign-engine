@@ -180,6 +180,21 @@ def rumor_hubs():
     return frozenset(config.get('rumor_hubs') or ())
 
 
+def faction_hubs(loc=None):
+    config = side_quest_config() or {}
+    hubs = config.get('faction_hubs') or {}
+    if isinstance(hubs, dict):
+        if loc is not None:
+            return tuple(hubs.get(loc) or ())
+        return frozenset(place for places in hubs.values() for place in (places or ()))
+    return frozenset(hubs) if loc is None else ()
+
+
+def city_factions(loc):
+    config = side_quest_config() or {}
+    return tuple((config.get('city_factions') or {}).get(loc) or ())
+
+
 def neighbor_hubs(loc):
     config = side_quest_config() or {}
     return tuple((config.get('neighbor_hubs') or {}).get(loc) or ())
@@ -451,7 +466,7 @@ def tenday_tasks():
         if draw['status'] != 'hit' or draw.get('quest'):
             continue
         if draw['source'] == 'location':
-            brief = (f'为 {draw["target"]} 备一件{draw["type"]}支线，按当地生态与势力设计可行动的本地入口；'
+            brief = (f'为 {draw["target"]} 备一件{draw["type"]}支线，聚焦独立遗迹、探索或符合当地生态/矿路的突发危机，不拿碎杂活凑数；'
                      '需要魔物、盗匪或险地时直接从 FR 资料、gm/prep/materials.yaml、xanathar.txt 地形表与 '
                      'rules/srd/、rules/ext/ 选材并用 agenda site set 落地，不必受限于底卡已写的商贩。'
                      f'用 agenda quest set 登记 side Q，source 写 location，home 写 {draw["target"]}。')
@@ -466,7 +481,8 @@ def tenday_tasks():
                     hubs = '、'.join(neighbor_hubs(draw['target'])) or '相邻商路枢纽'
                     spread_hint = (f' 若涉城外地标、跨城商海或 CR 6+，可另在 {draw["spread"]} 个相邻枢纽（候选：{hubs}）'
                                    '加挂跨城风声路标（不占邻城名额）。')
-                brief += (f' 固定结果：{recipe_text(draw)}。按对应主入口渠道切入（不千篇一律落回酒馆/公告板），'
+                brief += (f' 固定结果：{recipe_text(draw)}。按对应主入口渠道切入（严禁把唯一入口锁在冷门店铺里；'
+                          '同场办事只选入城门/常住旅店/白金祷室/灯屋/已有联系人等真实动线；如需上门递信可写城市根或常去据点 + 主动来找 + 上门: true），'
                           f'按当地真实局势与雇主实际财力准备（不迎合队伍等级），{spread_hint}'
                           '全结局须 xp_cr >= 1；探索或带宝藏标签之敌须先 agenda site hoard 备宝堆，'
                           '备齐场景和实物后直接用 agenda quest set 登记。')

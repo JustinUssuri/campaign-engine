@@ -480,13 +480,13 @@ def _missed_rumor_heard(state, st, t, a, ents):
         if len(keys) < 2:
             continue
         if row.get('主动来找'):
-            if row['主动来找'] not in face:
+            if row['主动来找'] not in face and not row.get('上门'):
                 continue
-            if not any(WQ.active_contact_at(s, row) for s in (state, st)):
+            if not any(WQ.active_contact_at(s, row, rid=rid) for s in (state, st)):
                 continue
         else:
             places_list = WQ.rumor_spots(row)
-            if not any((loc := contact.ground_location(s)) and WQ.rumor_live(s, row)
+            if not any((loc := contact.ground_location(s)) and WQ.rumor_live(s, row, rid=rid)
                        and any(WQ.within(loc, p) for p in places_list) for s in (state, st)):
                 continue
         matched = [k for k in keys if k in a.narration]

@@ -149,12 +149,12 @@ def hearing_states(before, after, row, rid, text, heard, *, files=None):
     if row.get('主动来找'):
         if rid not in told or sum(k in text for k in set(keys)) < 2:
             return []
-        return [st for st in (before, after) if active_contact_at(st, row)
+        return [st for st in (before, after) if active_contact_at(st, row, rid=rid)
                 and quest_rumor_allowed(st, rid, row, files if st is after else None)]
     if rid not in told and (not keys or sum(k in text for k in keys) < min(2, len(keys))):
         return []
     places = rumor_spots(row)
-    return [st for st in (before, after) if rumor_live(st, row)
+    return [st for st in (before, after) if rumor_live(st, row, rid=rid)
             and any(within(contact.ground_location(st), p) for p in places)
             and quest_rumor_allowed(st, rid, row, files if st is after else None)]
 

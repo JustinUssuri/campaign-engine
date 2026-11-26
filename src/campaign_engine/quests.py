@@ -67,7 +67,7 @@ def _entry_live(state, quest, entry, files=None, *, rumor=None):
         return False
     if linked and entry['text'].strip() != str(rumor.get('原话') or '').strip():
         return False
-    start, end = A.rumor_window(state, rumor, quest=quest)
+    start, end = A.rumor_window(state, rumor, quest=quest, rid=entry['ref'])
     return start <= A.now_of(state) < end
 
 

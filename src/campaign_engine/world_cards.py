@@ -250,21 +250,38 @@ def rumor_spots(row):
     return [p] if isinstance(p, str) else p or []
 
 
-def rumor_window(state, row, *, quest=None):
+def _main_rumor_persistent(rid):
+    if not rid:
+        return False
+    from .quest_defs import definitions
+    for quest in definitions().values():
+        if quest.get('kind') != 'main':
+            continue
+        for entry in (quest.get('entries') or {}).values():
+            if entry.get('kind') == 'rumor' and entry.get('ref') == rid and not entry.get('end'):
+                return True
+    return False
+
+
+def rumor_window(state, row, *, quest=None, rid=None):
     start = when(state, row['从'], 0) if row.get('从') else 0
     if row.get('到'):
         return start, when(state, row['到'], 0)
+    if row.get('常驻'):
+        return start, float('inf')
     if row.get('支线任务'):
         if quest is None:
             from .quest_defs import definitions
             quest = definitions().get(row['支线任务'])
         if quest and quest.get('clock') == 'discovery':
             return start, float('inf')
+    elif _main_rumor_persistent(rid):
+        return start, float('inf')
     return start, start + RUMOR_DAYS * 1440
 
 
-def rumor_live(state, row):
-    start, end = rumor_window(state, row)
+def rumor_live(state, row, *, rid=None):
+    start, end = rumor_window(state, row, rid=rid)
     return start <= now_of(state) < end
 
 
@@ -280,21 +297,35 @@ def rumor_site_ready(row):
     return isinstance(areas, list) and any(isinstance(area, dict) and area.get('名') for area in areas)
 
 
-def active_contact_at(state, row):
+def active_contact_at(state, row, *, rid=None):
     loc = contact.ground_location(state)
+    if not loc or not rumor_live(state, row, rid=rid):
+        return False
+    spots = rumor_spots(row)
+    if row.get('上门'):
+        return any(_a('within', within)(loc, p) for p in spots)
     present = state['scene'].get('present_entity_ids') or []
-    return loc in rumor_spots(row) and row.get('主动来找') in present and rumor_live(state, row)
+    return loc in spots and row.get('主动来找') in present
 
 
 def active_contact_lines(state, ents):
-    if not state['scene'].get('present_entity_ids') or not contact.ground_location(state):
+    if not contact.ground_location(state):
         return []
     from .encounters import quest_rumor_allowed
-    candidates = sorted((rumor_window(state, row)[0], rid, row) for rid, row in _a('load', load)(_a('RUMORS', RUMORS)).items()
-                        if row.get('主动来找') and not row.get('听过') and active_contact_at(state, row)
+    present = set(state['scene'].get('present_entity_ids') or [])
+    candidates = sorted((rumor_window(state, row, rid=rid)[0], rid, row) for rid, row in _a('load', load)(_a('RUMORS', RUMORS)).items()
+                        if row.get('主动来找') and not row.get('听过') and active_contact_at(state, row, rid=rid)
                         and quest_rumor_allowed(state, rid, row))
-    return [f"【主动来找】{name(ents, row['主动来找'])}有话主动找她说：{row['原话']}（场面允许时由对方开口；"
-            f"演给玩家并写到关键内容后记 heard: [{rid}]；由她决定是否跟进）" for _, rid, row in candidates]
+    lines = []
+    for _, rid, row in candidates:
+        speaker = row['主动来找']
+        if speaker in present:
+            lines.append(f"【主动来找】{name(ents, speaker)}有话主动找她说：{row['原话']}（场面允许时由对方开口；"
+                         f"演给玩家并写到关键内容后记 heard: [{rid}]；由她决定是否跟进）")
+        else:
+            lines.append(f"【主动来找】{name(ents, speaker)}（上门/递信寻来）有话主动找她说：{row['原话']}"
+                         f"（场面允许时安排其上门或转交；演给玩家并写到关键内容后记 heard: [{rid}]；由她决定是否跟进）")
+    return lines
 
 
 def rumor_lines(state, loc, skip=None):
@@ -318,7 +349,7 @@ def rumor_lines(state, loc, skip=None):
         if row.get('主动来找') or row.get('听过') or not (
                 exact or loc in hubs and any(city(p) == p and _a('within', within)(loc, p) for p in places)):
             continue
-        start, end = rumor_window(state, row)
+        start, end = rumor_window(state, row, rid=rid)
         if not start <= now < end or not quest_rumor_allowed(state, rid, row):
             continue
         adventure = bool(row.get('短冒险') or row.get('支线任务'))
@@ -396,6 +427,12 @@ def set_rumor(state, rid, text):
         if (not isinstance(keys, list) or not 2 <= len(keys) <= 4
                 or any(not isinstance(k, str) or not k.strip() for k in keys) or len(set(keys)) != len(keys)):
             raise SystemExit('主动来找 须写 2–4 个各不相同的关键词')
+    if '上门' in cur and not isinstance(cur['上门'], bool):
+        raise SystemExit('上门 须写 true 或 false')
+    if cur.get('上门') and not cur.get('主动来找'):
+        raise SystemExit('上门 须配合 主动来找: npc-… 使用')
+    if '常驻' in cur and not isinstance(cur['常驻'], bool):
+        raise SystemExit('常驻 须写 true 或 false')
     if '支线任务' in cur:
         from .quest_defs import QUEST_ID
         qid = cur['支线任务']
