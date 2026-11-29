@@ -402,23 +402,14 @@ def set_hoard(state, loc, owner, reroll=None, *, reward=None, topic=None):
     A.allowed()
     if not table():
         raise SystemExit('没有 rules/treasure.yaml')
+    if reward:
+        raise SystemExit('新宝堆不再绑定任务、保底槽或发现凭据；直接 agenda site hoard loc-… --owner …')
     if not loc or not owner:
         raise SystemExit('agenda site hoard loc-… --owner "显示名=SRD卡名"（主人，或一伙的头目）')
     path = A.SITES / f'{loc}.yaml'
     if not path.exists():
         raise SystemExit(f'{loc} 还没有地点钥匙：先 agenda site set {loc} <<yaml')
     cur = A.load(path)
-    found_fact = None
-    if reward:
-        from .facts import ID_RE
-        from .quest_defs import QUEST_ID
-        if not QUEST_ID.fullmatch(reward):
-            raise SystemExit('任务编号写成 Q-加数字')
-        found_fact = topic or f"quest-{loc.removeprefix('loc-')}-found"
-        if not ID_RE.fullmatch(found_fact):
-            raise SystemExit('宝堆须在 --topic 写实际发现藏处的事实 ID')
-        if reroll:
-            raise SystemExit('任务所设宝堆沿用第一次掷骰')
     rnd = 0
     if cur.get('宝堆') and reroll:              # 场外剧透了：作废重掷（玩家定，2026-10-26），翻出来过的不行
         if cur['宝堆'].get('任务'):
@@ -437,11 +428,6 @@ def set_hoard(state, loc, owner, reroll=None, *, reward=None, topic=None):
     card = owners[0][1] if len(owners) == 1 else [c for _d, c in owners]
     roll = hoard_roll(A.world(), loc, card, rnd)
     cur['宝堆'] = {'主人': names, '卡': card, '骰': roll, '钱': [], '物品': [], '藏在': ''}
-    if reward:
-        cur['宝堆']['任务'] = reward
-        cur['宝堆']['发现凭据'] = found_fact
-        if not roll['物品']:
-            cur['宝堆']['保底槽'] = extra_reward_slot(A.world(), loc, card)
     if rnd:
         cur['宝堆'].update(轮=rnd, 重掷=reroll)
     if roll.get('杂物'):
@@ -459,10 +445,6 @@ def set_hoard(state, loc, owner, reroll=None, *, reward=None, topic=None):
                      f"艺术品 {'/'.join(map(str, table()['art']))} gp，金银锭、交易货照物价表）")
     slots = hoard_slots(cur['宝堆'])
     lines += candidate_text(slots) if slots else ['  魔法物品：没有']
-    if cur['宝堆'].get('保底槽'):
-        lines.append('  原骰 0 件；任务宝堆的一件实物备在 保底槽，原骰照抄')
-    if reward:
-        lines.append('  填写藏处与实际可察觉的线索；任务编号及保底槽照抄')
     lines.append('挑好后 agenda site set 整份写回：宝堆.钱 [{形式, 值, 样子}]（值加起来等于骰的钱；龙的宝石、艺术品一件一项、值照骰的价档）、'
                  '宝堆.杂物 [{样子, 出处}]（龙的才有，件数照骰，照表名按巢主写成具体的东西）、宝堆.物品 [{名: 候选里的英文名'
                  '（有样式的写一种，如 Ioun Stone (reserve)；卷轴写 Spell Scroll (法术英文名)）, 中文, 样子: 没鉴定前看到的, 出处: 谁的、'

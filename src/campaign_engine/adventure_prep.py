@@ -484,7 +484,7 @@ def tenday_tasks():
                 brief += (f' 固定结果：{recipe_text(draw)}。按对应主入口渠道切入（严禁把唯一入口锁在冷门店铺里；'
                           '同场办事只选入城门/常住旅店/白金祷室/灯屋/已有联系人等真实动线；如需上门递信可写城市根或常去据点 + 主动来找 + 上门: true），'
                           f'按当地真实局势与雇主实际财力准备（不迎合队伍等级），{spread_hint}'
-                          '全结局须 xp_cr >= 1；探索或带宝藏标签之敌须先 agenda site hoard 备宝堆，'
+                          '全结局须 xp_cr >= 1；仅真实巢穴、古墓密库等长期藏宝地先 agenda site hoard 备宝堆，'
                           '备齐场景和实物后直接用 agenda quest set 登记。')
             else:
                 brief += ' 若准备新 Q，先 agenda quest draw Q-… 固定类型与威胁档位。引见旧 Q 时直接修订入口。'

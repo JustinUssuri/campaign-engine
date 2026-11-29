@@ -95,17 +95,6 @@ def validate_side_rules(quest, rumors=None):
     if any((val := treasure.cr_value(row.get('xp_cr'))) is None or val < 1 for row in quest['outcomes'].values()):
         raise SystemExit('正式支线须有实质挑战（CR >= 1），每个结局须写 xp_cr >= 1；日常杂活归入 opportunities')
     validate_modern(quest, require_adaptation=True)
-    if quest.get('play_type') == '探索' and (quest.get('reward') or {}).get('kind') != 'hoard':
-        rumors = agenda.load(agenda.RUMORS) if rumors is None else rumors
-        has_hoard = any(
-            isinstance(card := agenda.load(agenda.SITES / f'{site}.yaml'), dict)
-            and isinstance(hoard := card.get('宝堆'), dict)
-            and bool(hoard.get('骰'))
-            and treasure.complete(hoard)
-            for site in quest_sites(quest, rumors)
-        )
-        if not has_hoard:
-            raise SystemExit('探索支线须在现场备齐已挑完的宝堆（agenda site hoard），或登记 kind: hoard 的实物奖赏')
 
 
 def validate_draw(quest, draw):
@@ -144,14 +133,7 @@ def validate_reward(state, quest, people, places, rumors):
         if site not in places or not entry_leads_to(quest, entry, site, rumors):
             raise SystemExit('奖赏现场须登记，并可从该线索进入')
     if kind == 'hoard':
-        hoard = agenda.load(agenda.SITES / f'{site}.yaml').get('宝堆') or {}
-        if not hoard or not treasure.complete(hoard) or not hoard.get('物品') or not hoard.get('藏在'):
-            raise SystemExit('先在现场备齐可找得到、至少有一件实际物品的宝堆')
-        if hoard.get('已翻出'):
-            raise SystemExit('宝堆已翻出：引用既有见闻即可，不能再作为未领的实物奖赏')
-        if proof != hoard.get('发现凭据'):
-            raise SystemExit('任务的搜查凭据须沿用地点宝堆已登记的发现凭据')
-        return
+        raise SystemExit('地点宝藏只归 site.宝堆 + loot，不再新设 reward.kind: hoard')
     holder = reward['holder']
     if people.get(holder, {}).get('kind') != 'npc':
         raise SystemExit('实物来源须是已登记的持有人')

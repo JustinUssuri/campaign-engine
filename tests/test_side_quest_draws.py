@@ -342,7 +342,4 @@ def test_cr_band_4321_distribution_spread_channel_and_v2_validation(monkeypatch)
         quest_defs.validate_draw(quest, draw)
     quest['outcomes']['cleared']['xp_cr'] = 3
     monkeypatch.setattr(A, 'load', lambda _path: {'概况': '无宝堆'})
-    with pytest.raises(SystemExit, match='探索支线须在现场备齐已挑完的宝堆'):
-        quest_defs.validate_draw(quest, draw)
-    monkeypatch.setattr(A, 'load', lambda _path: {'概况': '有宝堆', '宝堆': {'钱': '120 gp', '骰': {'钱': '120 gp', '物品': [{}]}, '物品': [{'名': 'Potion of Healing'}], '藏在': '石龛'}})
     quest_defs.validate_draw(quest, draw)
