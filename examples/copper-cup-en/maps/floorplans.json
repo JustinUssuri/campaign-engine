@@ -1,0 +1,1016 @@
+{
+ "plans": {
+  "copper-cup": {
+   "title": "Copper Cup Floorplan",
+   "note": "Two-story main wing (~50x40 ft) facing the high road (bottom) and backed against the limestone cliff (top). Front door faces the bar counter with stairs to the right; a staff corridor links kitchen, office, cellar, and backyard.",
+   "floors": [
+    {
+     "name": "Ground Floor",
+     "dx": 0,
+     "rooms": [
+      {
+       "name": "High Road",
+       "kind": "street",
+       "poly": [
+        [
+         -20,
+         -8
+        ],
+        [
+         80,
+         -8
+        ],
+        [
+         80,
+         0
+        ],
+        [
+         -20,
+         0
+        ]
+       ]
+      },
+      {
+       "name": "Backyard",
+       "kind": "yard",
+       "rect": [
+        50,
+        0,
+        80,
+        40
+       ],
+       "note": "East yard with wagon gate off the road; mule shed and dovecote tucked against the cliff."
+      },
+      {
+       "name": "Mule Shed",
+       "kind": "room",
+       "rect": [
+        64,
+        26,
+        80,
+        40
+       ]
+      },
+      {
+       "name": "Dovecote",
+       "kind": "fixture",
+       "rect": [
+        52,
+        36,
+        57,
+        40
+       ],
+       "note": "Hubert's dovecote built against the cliff face near his window."
+      },
+      {
+       "name": "Bunkhouse Wing",
+       "kind": "room",
+       "rect": [
+        -18,
+        4,
+        0,
+        26
+       ],
+       "note": "Single-story annex with roughly ten bunks, entered from the west common-room wall."
+      },
+      {
+       "name": "Staff Stairwell",
+       "kind": "room",
+       "rect": [
+        -18,
+        26,
+        0,
+        40
+       ],
+       "note": "Ladder up to the staff loft; connects straight to the kitchen without crossing the bunkhouse."
+      },
+      {
+       "name": "Common Room",
+       "kind": "hall",
+       "poly": [
+        [
+         0,
+         0
+        ],
+        [
+         50,
+         0
+        ],
+        [
+         50,
+         3
+        ],
+        [
+         46,
+         3
+        ],
+        [
+         46,
+         11
+        ],
+        [
+         34,
+         11
+        ],
+        [
+         34,
+         24
+        ],
+        [
+         0,
+         24
+        ]
+       ],
+       "note": "Roughly 34x24 ft taproom. Front door opens onto the counter and stairs; tables sit west, hearth against the north wall."
+      },
+      {
+       "name": "Stairs",
+       "kind": "stair",
+       "rect": [
+        46,
+        3,
+        50,
+        17
+       ],
+       "note": "Runs north along the east wall to the second-floor hall."
+      },
+      {
+       "name": "Bar Counter",
+       "kind": "fixture",
+       "rect": [
+        34,
+        11,
+        46,
+        13
+       ],
+       "note": "Faces the front door with sightlines to the stairs, dry-goods corner, and taproom."
+      },
+      {
+       "name": "Behind Bar",
+       "kind": "pass",
+       "rect": [
+        34,
+        13,
+        46,
+        17
+       ],
+       "note": "Hinged flap at the west end; rear door opens into the office."
+      },
+      {
+       "name": "Office",
+       "kind": "room",
+       "rect": [
+        34,
+        17,
+        50,
+        24
+       ],
+       "note": "Ledgers, cashbox, and locked storeroom; rear door steps onto the staff hall toward the cellar."
+      },
+      {
+       "name": "Goods Alcove",
+       "kind": "fixture",
+       "rect": [
+        26,
+        0,
+        34,
+        3
+       ],
+       "note": "Two-tier shelves below the front window; paid at the bar counter."
+      },
+      {
+       "name": "Hearth",
+       "kind": "fixture",
+       "rect": [
+        8,
+        22,
+        14,
+        24
+       ],
+       "note": "Shares a chimney flue back-to-back with the kitchen range."
+      },
+      {
+       "name": "Table",
+       "kind": "table",
+       "rect": [
+        4,
+        5,
+        10,
+        8
+       ]
+      },
+      {
+       "name": "Table",
+       "kind": "table",
+       "rect": [
+        15,
+        5,
+        21,
+        8
+       ]
+      },
+      {
+       "name": "Table",
+       "kind": "table",
+       "rect": [
+        4,
+        13,
+        10,
+        16
+       ]
+      },
+      {
+       "name": "Table",
+       "kind": "table",
+       "rect": [
+        15,
+        13,
+        21,
+        16
+       ]
+      },
+      {
+       "name": "Table",
+       "kind": "table",
+       "rect": [
+        25,
+        14,
+        31,
+        17
+       ]
+      },
+      {
+       "name": "Kitchen",
+       "kind": "room",
+       "rect": [
+        0,
+        24,
+        20,
+        40
+       ],
+       "note": "South door serves the taproom, north door leads into the cool rock cellar, east door reaches the yard."
+      },
+      {
+       "name": "Kitchen Stove",
+       "kind": "fixture",
+       "rect": [
+        8,
+        24,
+        14,
+        26
+       ]
+      },
+      {
+       "name": "Staff Passage",
+       "kind": "pass",
+       "poly": [
+        [
+         20,
+         24
+        ],
+        [
+         50,
+         24
+        ],
+        [
+         50,
+         28
+        ],
+        [
+         26,
+         28
+        ],
+        [
+         26,
+         40
+        ],
+        [
+         20,
+         40
+        ]
+       ],
+       "note": "Connects common room, kitchen, office, utility room, Hubert’s room, cellar, and back door."
+      },
+      {
+       "name": "Utility Room",
+       "kind": "room",
+       "rect": [
+        26,
+        28,
+        38,
+        40
+       ],
+       "note": "Firewood, water casks, and scullery."
+      },
+      {
+       "name": "Hubert's Room",
+       "kind": "room",
+       "rect": [
+        38,
+        28,
+        50,
+        40
+       ],
+       "note": "Northeast corner against the cliff, window facing the dovecote."
+      },
+      {
+       "name": "Rock Cellar (Wine & Larder)",
+       "kind": "cave",
+       "poly": [
+        [
+         8,
+         40
+        ],
+        [
+         44,
+         40
+        ],
+        [
+         48,
+         52
+        ],
+        [
+         40,
+         66
+        ],
+        [
+         22,
+         70
+        ],
+        [
+         10,
+         60
+        ],
+        [
+         6,
+         48
+        ]
+       ],
+       "note": "Cool natural limestone cave on a single level; doors from both kitchen and staff passage."
+      }
+     ],
+     "doors": [
+      [
+       [
+        38,
+        0
+       ],
+       [
+        42,
+        0
+       ]
+      ],
+      [
+       [
+        60,
+        0
+       ],
+       [
+        70,
+        0
+       ]
+      ],
+      [
+       [
+        46,
+        3
+       ],
+       [
+        50,
+        3
+       ]
+      ],
+      [
+       [
+        0,
+        14
+       ],
+       [
+        0,
+        18
+       ]
+      ],
+      [
+       [
+        0,
+        31
+       ],
+       [
+        0,
+        35
+       ]
+      ],
+      [
+       [
+        15,
+        24
+       ],
+       [
+        19,
+        24
+       ]
+      ],
+      [
+       [
+        21,
+        24
+       ],
+       [
+        25,
+        24
+       ]
+      ],
+      [
+       [
+        20,
+        31
+       ],
+       [
+        20,
+        35
+       ]
+      ],
+      [
+       [
+        10,
+        40
+       ],
+       [
+        14,
+        40
+       ]
+      ],
+      [
+       [
+        21,
+        40
+       ],
+       [
+        25,
+        40
+       ]
+      ],
+      [
+       [
+        34,
+        13
+       ],
+       [
+        34,
+        17
+       ]
+      ],
+      [
+       [
+        38,
+        17
+       ],
+       [
+        41,
+        17
+       ]
+      ],
+      [
+       [
+        44,
+        24
+       ],
+       [
+        47,
+        24
+       ]
+      ],
+      [
+       [
+        29,
+        28
+       ],
+       [
+        32,
+        28
+       ]
+      ],
+      [
+       [
+        41,
+        28
+       ],
+       [
+        44,
+        28
+       ]
+      ],
+      [
+       [
+        50,
+        24
+       ],
+       [
+        50,
+        28
+       ]
+      ],
+      [
+       [
+        68,
+        26
+       ],
+       [
+        72,
+        26
+       ]
+      ]
+     ],
+     "labels": [
+      {
+       "text": "崖",
+       "at": [
+        -10,
+        46
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Second Floor",
+     "dx": 110,
+     "rooms": [
+      {
+       "name": "Staff Loft",
+       "kind": "loft",
+       "rect": [
+        -18,
+        4,
+        0,
+        40
+       ],
+       "note": "Under the annex eaves; reached by ladder from the staff stairwell."
+      },
+      {
+       "name": "Street-Side Guest Room",
+       "kind": "room",
+       "rect": [
+        0,
+        0,
+        15,
+        17
+       ],
+       "note": "Two beds."
+      },
+      {
+       "name": "Street-Side Guest Room",
+       "kind": "room",
+       "rect": [
+        15,
+        0,
+        31,
+        17
+       ],
+       "note": "Two beds."
+      },
+      {
+       "name": "Street-Side Guest Room",
+       "kind": "room",
+       "poly": [
+        [
+         31,
+         0
+        ],
+        [
+         50,
+         0
+        ],
+        [
+         50,
+         3
+        ],
+        [
+         46,
+         3
+        ],
+        [
+         46,
+         17
+        ],
+        [
+         31,
+         17
+        ]
+       ],
+       "note": "Two beds."
+      },
+      {
+       "name": "Stairs Down",
+       "kind": "stair",
+       "rect": [
+        46,
+        3,
+        50,
+        17
+       ]
+      },
+      {
+       "name": "Upper Hall",
+       "kind": "pass",
+       "rect": [
+        0,
+        17,
+        50,
+        21
+       ],
+       "note": "Runs west from the top of the stairs toward Thalia’s quarters."
+      },
+      {
+       "name": "Thalia's Room",
+       "kind": "room",
+       "rect": [
+        0,
+        21,
+        16,
+        40
+       ],
+       "note": "Furthest room on the west end, backed directly against the cliff rock."
+      },
+      {
+       "name": "Wardrobe",
+       "kind": "fixture",
+       "rect": [
+        2,
+        37,
+        8,
+        40
+       ],
+       "note": "Conceals a secret cliffside door leading down to a private stone chamber."
+      },
+      {
+       "name": "Guest Room",
+       "kind": "room",
+       "rect": [
+        16,
+        21,
+        27,
+        40
+       ],
+       "note": "One double bed, fits two travelers."
+      },
+      {
+       "name": "Guest Room",
+       "kind": "room",
+       "rect": [
+        27,
+        21,
+        38,
+        40
+       ],
+       "note": "One double bed, fits two travelers."
+      },
+      {
+       "name": "Guest Room",
+       "kind": "room",
+       "rect": [
+        38,
+        21,
+        50,
+        40
+       ],
+       "note": "One double bed, fits two travelers."
+      }
+     ],
+     "doors": [
+      [
+       [
+        46,
+        17
+       ],
+       [
+        50,
+        17
+       ]
+      ],
+      [
+       [
+        6,
+        17
+       ],
+       [
+        9,
+        17
+       ]
+      ],
+      [
+       [
+        21,
+        17
+       ],
+       [
+        24,
+        17
+       ]
+      ],
+      [
+       [
+        36,
+        17
+       ],
+       [
+        39,
+        17
+       ]
+      ],
+      [
+       [
+        10,
+        21
+       ],
+       [
+        13,
+        21
+       ]
+      ],
+      [
+       [
+        20,
+        21
+       ],
+       [
+        23,
+        21
+       ]
+      ],
+      [
+       [
+        31,
+        21
+       ],
+       [
+        34,
+        21
+       ]
+      ],
+      [
+       [
+        42,
+        21
+       ],
+       [
+        45,
+        21
+       ]
+      ]
+     ],
+     "labels": [
+      {
+       "text": "崖",
+       "at": [
+        25,
+        45
+       ]
+      }
+     ]
+    }
+   ],
+   "checks": [
+    {
+     "name": "Front door -> bar",
+     "floor": "Ground Floor",
+     "from": [
+      40,
+      -4
+     ],
+     "to": [
+      40,
+      8.5
+     ]
+    },
+    {
+     "name": "Front door -> stairs",
+     "floor": "Ground Floor",
+     "from": [
+      40,
+      -4
+     ],
+     "to": [
+      48,
+      1.5
+     ]
+    },
+    {
+     "name": "Front door -> goods alcove",
+     "floor": "Ground Floor",
+     "from": [
+      40,
+      -4
+     ],
+     "to": [
+      30,
+      5.5
+     ]
+    },
+    {
+     "name": "Front door -> bunkhouse",
+     "floor": "Ground Floor",
+     "from": [
+      40,
+      -4
+     ],
+     "to": [
+      -9,
+      15
+     ]
+    },
+    {
+     "name": "Front door -> hearth",
+     "floor": "Ground Floor",
+     "from": [
+      40,
+      -4
+     ],
+     "to": [
+      11,
+      19.5
+     ]
+    },
+    {
+     "name": "Kitchen -> common room",
+     "floor": "Ground Floor",
+     "from": [
+      10,
+      32
+     ],
+     "to": [
+      23,
+      10
+     ]
+    },
+    {
+     "name": "Kitchen -> rock cellar",
+     "floor": "Ground Floor",
+     "from": [
+      10,
+      32
+     ],
+     "to": [
+      25,
+      52
+     ]
+    },
+    {
+     "name": "Behind bar -> rock cellar",
+     "floor": "Ground Floor",
+     "from": [
+      40,
+      15
+     ],
+     "to": [
+      25,
+      52
+     ]
+    },
+    {
+     "name": "Behind bar -> Hubert's room",
+     "floor": "Ground Floor",
+     "from": [
+      40,
+      15
+     ],
+     "to": [
+      44,
+      34
+     ]
+    },
+    {
+     "name": "Backyard -> common room",
+     "floor": "Ground Floor",
+     "from": [
+      65,
+      15
+     ],
+     "to": [
+      17,
+      11
+     ]
+    },
+    {
+     "name": "Road -> wagon gate -> mule shed",
+     "floor": "Ground Floor",
+     "from": [
+      66,
+      -4
+     ],
+     "to": [
+      72,
+      34
+     ]
+    },
+    {
+     "name": "Staff stairwell -> kitchen",
+     "floor": "Ground Floor",
+     "from": [
+      -9,
+      33
+     ],
+     "to": [
+      10,
+      32
+     ]
+    },
+    {
+     "name": "Kitchen -> backyard",
+     "floor": "Ground Floor",
+     "from": [
+      10,
+      32
+     ],
+     "to": [
+      65,
+      15
+     ]
+    },
+    {
+     "name": "Top of stairs -> street west room",
+     "floor": "Second Floor",
+     "from": [
+      48,
+      19
+     ],
+     "to": [
+      7,
+      8
+     ]
+    },
+    {
+     "name": "Top of stairs -> street mid room",
+     "floor": "Second Floor",
+     "from": [
+      48,
+      19
+     ],
+     "to": [
+      23,
+      8
+     ]
+    },
+    {
+     "name": "Top of stairs -> street east room",
+     "floor": "Second Floor",
+     "from": [
+      48,
+      19
+     ],
+     "to": [
+      38,
+      8
+     ]
+    },
+    {
+     "name": "Top of stairs -> Thalia's room",
+     "floor": "Second Floor",
+     "from": [
+      48,
+      19
+     ],
+     "to": [
+      8,
+      30
+     ]
+    },
+    {
+     "name": "Top of stairs -> guest room 1",
+     "floor": "Second Floor",
+     "from": [
+      48,
+      19
+     ],
+     "to": [
+      21,
+      30
+     ]
+    },
+    {
+     "name": "Top of stairs -> guest room 2",
+     "floor": "Second Floor",
+     "from": [
+      48,
+      19
+     ],
+     "to": [
+      32,
+      30
+     ]
+    },
+    {
+     "name": "Top of stairs -> guest room 3",
+     "floor": "Second Floor",
+     "from": [
+      48,
+      19
+     ],
+     "to": [
+      44,
+      30
+     ]
+    }
+   ]
+  }
+ }
+}

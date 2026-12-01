@@ -403,8 +403,18 @@ def where(term):
     return '\n'.join(out)
 
 
-def slots(lid, near=None):
+def slots(lid=None, near=None):
     g = graph()
+    if not g:
+        return '没有地图图层（先建 world/map.yaml）'
+    if not lid:
+        slot_layers = [k for k, ly in g.items() if any(n.get('kind') == 'slot' for n in ly['nodes'].values())]
+        if len(slot_layers) == 1:
+            lid = slot_layers[0]
+        elif slot_layers:
+            return f'请指定城图名（可用空位图层：{"、".join(slot_layers)}）：map slots <图ID>'
+        else:
+            lid = next(iter(g))
     if lid not in g:
         return f'没有这张图：{lid}（有 {"、".join(g)}）'
     L = g[lid]
@@ -655,6 +665,8 @@ def build_atlas(fit=False):
 
 
 def floors_cmd(pid=None):
+    if not FLOORS.exists():
+        return '还没有登记楼层平面图（可用 map floor-set 添加）'
     data = json.loads(FLOORS.read_text(encoding='utf-8'))
     plans = data.get('plans') or {}
     if pid:
@@ -986,7 +998,7 @@ def cmd(a):
             raise SystemExit('写成：map where 地点名')
         return where(' '.join(a.args))
     if a.action == 'slots':
-        return slots(a.args[0] if a.args else 'whitebank', a.near)
+        return slots(a.args[0] if a.args else None, a.near)
     if a.action == 'add':
         if len(a.args) < 3:
             raise SystemExit(

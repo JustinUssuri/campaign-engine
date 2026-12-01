@@ -43,8 +43,9 @@
     }
     return hit;
   }
-  function paletteDefs(prefix,palette) {
+  function paletteDefs(prefix,palette,textureUrl) {
     const arid=palette==='arid-sandstone';
+    const hasPhoto=arid && Boolean(textureUrl);
     const rand = random('fortress materials v1');
     const pat = (id,size,body) => `<pattern id="${prefix}-${id}" width="${size[0]}" height="${size[1]}" patternUnits="userSpaceOnUse">${body}</pattern>`;
     let earth = rect(0,0,40,40,'#b2a184');
@@ -115,11 +116,11 @@
     const photo=(id,q,size,color,opacity)=>{
       const qx=q%2*627,qy=Math.floor(q/2)*627;
       return `<pattern id="${prefix}-${id}" width="${size}" height="${size}" patternUnits="userSpaceOnUse" viewBox="${qx} ${qy} 627 627" preserveAspectRatio="none" overflow="hidden">`+
-        rect(qx,qy,627,627,color)+`<image href="/maps/img/fort-arid-materials.png" x="0" y="0" width="1254" height="1254" opacity="${opacity}"/>`+
+        rect(qx,qy,627,627,color)+`<image href="${esc(textureUrl)}" x="0" y="0" width="1254" height="1254" opacity="${opacity}"/>`+
         rect(qx,qy,627,627,'#cfb38c','opacity=".12"')+'</pattern>';
     };
     let photoDefs='';
-    if(arid) {
+    if(hasPhoto) {
       photoDefs=photo('photo-masonry',0,16,'#a8765c',.94)+photo('photo-plaster',1,28,'#bc8d70',.78)+photo('photo-earth',2,40,'#ac8468',.72)+photo('photo-rock',3,144,'#b58565',.74);
       earth=rect(0,0,40,40,`url(#${prefix}-photo-earth)`);
       straw=earth;
@@ -136,8 +137,8 @@
     const rockSample=rect(0,0,144,144,`url(#${prefix}-photo-rock)`);
     // A 144-foot sample is mirrored into a 288-foot repeat. Adjacent edges
     // meet the same image edge, avoiding the former 46-foot grid seams.
-    const rock=arid?rockSample+`<g transform="translate(288,0) scale(-1,1)">${rockSample}</g><g transform="translate(0,288) scale(1,-1)">${rockSample}</g><g transform="translate(288,288) scale(-1,-1)">${rockSample}</g>`:rect(0,0,46,46,'#a39c86');
-    return `<defs>${photoDefs}${pat('earth',[40,40],earth)}${pat('masonry',[9,5],'<g transform="scale(.5)">'+masonry+'</g>')}${pat('stone',[8,6],'<g transform="scale(.25)">'+stone+'</g>')}${pat('wood',[16,6],'<g transform="scale(1,.25)">'+wood+'</g>')}${pat('straw',[40,40],straw)}${pat('rubble',[8,6],'<g transform="scale(.25)">'+rubble+'</g>')}${pat('ruin',[30,24],ruin)}${pat('water',[24,24],water)}${pat('plaster',[28,28],arid?rect(0,0,28,28,`url(#${prefix}-photo-plaster)`):rect(0,0,28,28,'#c1b69b'))}${pat('rock',arid?[288,288]:[46,46],rock)}
+    const rock=hasPhoto?rockSample+`<g transform="translate(288,0) scale(-1,1)">${rockSample}</g><g transform="translate(0,288) scale(1,-1)">${rockSample}</g><g transform="translate(288,288) scale(-1,-1)">${rockSample}</g>`:rect(0,0,46,46,'#a39c86');
+    return `<defs>${photoDefs}${pat('earth',[40,40],earth)}${pat('masonry',[9,5],'<g transform="scale(.5)">'+masonry+'</g>')}${pat('stone',[8,6],'<g transform="scale(.25)">'+stone+'</g>')}${pat('wood',[16,6],'<g transform="scale(1,.25)">'+wood+'</g>')}${pat('straw',[40,40],straw)}${pat('rubble',[8,6],'<g transform="scale(.25)">'+rubble+'</g>')}${pat('ruin',[30,24],ruin)}${pat('water',[24,24],water)}${pat('plaster',[28,28],hasPhoto?rect(0,0,28,28,`url(#${prefix}-photo-plaster)`):rect(0,0,28,28,'#c1b69b'))}${pat('rock',hasPhoto?[288,288]:[46,46],rock)}
       <linearGradient id="${prefix}-wall-light" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#eee1c6" stop-opacity=".24"/><stop offset=".55" stop-color="#c5b99d" stop-opacity="0"/><stop offset="1" stop-color="#282d29" stop-opacity=".25"/></linearGradient>
       <linearGradient id="${prefix}-step-light" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b4d43"/><stop offset="1" stop-color="#c0b49a"/></linearGradient>
     </defs>`;
@@ -456,7 +457,7 @@
     const pad=5,x0=Math.min(...all.map(p=>p[0]))-pad,x1=Math.max(...all.map(p=>p[0]))+pad;
     const y0=Math.min(...all.map(p=>p[1]))-pad,y1=Math.max(...all.map(p=>p[1]))+pad;
     const prefix='floor-'+hash(plan.title||'fortress').toString(36)+(plan.palette==='arid-sandstone'?'-arid':'');
-    let body=paletteDefs(prefix,plan.palette);
+    let body=paletteDefs(prefix,plan.palette,plan.texture_url||null);
     body+='<g transform="scale(1,-1)">';
     for(const f of plan.floors) {
       body+=`<g transform="translate(${n(f.dx||0)},0)">`;

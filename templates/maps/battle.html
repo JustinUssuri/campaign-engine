@@ -340,7 +340,8 @@ function loadBg(d, onReady) {
 
 function draw(d) {
   currentData = d;
-  document.title = (d.scene || '战场地图') + ' · 战场地图';
+  const en = Boolean(window.ccIsEn);
+  document.title = (d.scene || (en ? 'Battle Map' : '战场地图')) + (en ? ' · Battle Map' : ' · 战场地图');
   document.getElementById("scene").textContent = d.scene;
   const vtt = d.vtt || null;
   const portals = (vtt && vtt.portals) || [];
@@ -489,30 +490,42 @@ function draw(d) {
     roster.appendChild(li);
   }
   const legend = document.getElementById("legend");
-  legend.innerHTML = (d.legend || [
+  const enLegend = window.ccIsEn;
+  legend.innerHTML = (d.legend || (enLegend ? [
+    ["#d4944c", "Doors (solid closed / dashed open)"], ["#6ed2ff", "Walls & line-of-sight blockers"],
+    ["#f0a04b", "Firelight / Light source"], ["var(--pc)", "You"], ["var(--ally)", "Allies"], ["var(--enemy)", "Enemies"],
+    ["#e05252", "Down / Defeated (dimmed with ×)", "cross"]
+  ] : [
     ["#d4944c", "门（实线关闭 / 虚线敞开）"], ["#6ed2ff", "墙体与视线遮挡（点“墙线与门”可看）"],
     ["#f0a04b", "火光 / 光源"], ["var(--pc)", "你"], ["var(--ally)", "同伴"], ["var(--enemy)", "敌人"],
     ["#e05252", "已倒下 / 阵亡（灰化画 ×）", "cross"]
-  ]).map(([c, t, kind]) => kind === "cross"
+  ])).map(([c, t, kind]) => kind === "cross"
     ? `<li><svg viewBox="0 0 30 30" width="30" height="30"><circle cx="15" cy="15" r="11" fill="#2b2825" stroke="#6d6660" stroke-width="2"/><line x1="8" y1="8" x2="22" y2="22" stroke="#e05252" stroke-width="3" stroke-linecap="round"/><line x1="22" y1="8" x2="8" y2="22" stroke="#e05252" stroke-width="3" stroke-linecap="round"/></svg><span>${t}</span><span></span></li>`
     : `<li><svg viewBox="0 0 30 30" width="30" height="30"><rect x="4" y="4" width="22" height="22" rx="4" fill="${c}"/></svg><span>${t}</span><span></span></li>`
   ).join("");
 }
 
 let measureLayer, first = null;
+const measurePrompt = () => window.ccIsEn
+  ? `Click two squares to measure distance (${window.SCALE || 5} ft per square).`
+  : `点击两个格子量距离（${window.SCALE || 5} 尺一格，斜走也算 ${window.SCALE || 5} 尺）。`;
 function pick(cell) {
   const text = document.getElementById("measureText");
-  if (!first) { first = cell; measureLayer.innerHTML = ""; mark(cell); text.textContent = `起点 ${cell}，再点一个格子。`; return; }
+  if (!first) {
+    first = cell; measureLayer.innerHTML = ""; mark(cell);
+    text.textContent = window.ccIsEn ? `Origin ${cell}; click another square.` : `起点 ${cell}，再点一个格子。`;
+    return;
+  }
   const a = parse(first), b = parse(cell);
   const ft = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) * (window.SCALE || 5);
   mark(cell);
   const p = center(first), q = center(cell);
   el("line", { x1: p.cx, y1: p.cy, x2: q.cx, y2: q.cy, stroke: "#f0a04b", "stroke-width": 2.5, "stroke-dasharray": "6 4" }, measureLayer);
-  text.innerHTML = `${first} → ${cell}：<strong>${ft} 尺</strong>`;
+  text.innerHTML = window.ccIsEn ? `${first} → ${cell}: <strong>${ft} ft</strong>` : `${first} → ${cell}：<strong>${ft} 尺</strong>`;
   first = null;
 }
 function mark(cell) { const p = parse(cell); el("rect", { x: PAD + p.x * C + 2, y: PAD + p.y * C + 2, width: C - 4, height: C - 4, fill: "none", stroke: "#f0a04b", "stroke-width": 2.5 }, measureLayer); }
-document.getElementById("clearMeasure").addEventListener("click", () => { first = null; if (measureLayer) measureLayer.innerHTML = ""; document.getElementById("measureText").textContent = `点击两个格子量距离（${window.SCALE || 5} 尺一格，斜走也算 ${window.SCALE || 5} 尺）。`; });
+document.getElementById("clearMeasure").addEventListener("click", () => { first = null; if (measureLayer) measureLayer.innerHTML = ""; document.getElementById("measureText").textContent = measurePrompt(); });
 document.getElementById("toggleWalls").addEventListener("click", e => {
   showWalls = !showWalls;
   e.currentTarget.classList.toggle("active", showWalls);
@@ -532,18 +545,26 @@ document.getElementById("toggleLights").addEventListener("click", e => {
 
 let lastText = null;
 function load() {
-  fetch("positions.json", { cache: "no-store" }).then(r => r.text()).then(txt => {
+  Promise.all([
+    window.ccConfigPromise,
+    fetch("positions.json", { cache: "no-store" }).then(r => { if (!r.ok) throw new Error("missing"); return r.text(); })
+  ]).then(([, txt]) => {
     if (txt === lastText) return;
     const d = JSON.parse(txt);
     lastText = txt;
     window.SCALE = d.scale || 5;
     first = null;
-    document.getElementById("measureText").textContent = `点击两个格子量距离（${window.SCALE} 尺一格，斜走也算 ${window.SCALE} 尺）。`;
+    document.getElementById("measureText").textContent = measurePrompt();
     draw(d);
   }).catch(() => {
     if (lastText) return;
-    document.getElementById("scene").textContent = "地图数据没加载出来";
-    document.getElementById("meta").textContent = "刷新页面再试一次。";
+    window.ccConfigPromise.then(cfg => {
+      const en = cfg && cfg.lang === "en";
+      document.getElementById("scene").textContent = en ? "No active battlemap yet" : "当前还没有战场地图";
+      document.getElementById("meta").textContent = en
+        ? "Start combat or run `campaign map battle-set --floor ...` to generate a .dd2vtt grid."
+        : "开战或运行 `campaign map battle-set --floor ...` 后会自动生成 .dd2vtt 战棋地图。";
+    });
   });
 }
 load();

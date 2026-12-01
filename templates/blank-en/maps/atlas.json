@@ -1,0 +1,1775 @@
+{
+ "when": "Day 1 · 1501 DR Flamerule 1 (Summer) · Dry Season",
+ "hero_name": "__PROTAGONIST__",
+ "campaign_title": "__CAMPAIGN_TITLE__",
+ "layers": {
+  "town": {
+   "title": "Frontier Town",
+   "pace": null,
+   "detail_zoom": 5,
+   "here": "tavern",
+   "generated": true,
+   "nodes": [
+    {
+     "id": "market",
+     "name": "Town Square",
+     "x": 0,
+     "y": 0,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      1,
+      0.1
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "gate-north",
+     "name": "",
+     "x": 0.015,
+     "y": 0.209,
+     "tier": 2,
+     "kind": "gate",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      6,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "north-st",
+     "name": "",
+     "x": 0.033,
+     "y": 0.103,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      3,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "gate-south",
+     "name": "",
+     "x": 0.013,
+     "y": -0.21,
+     "tier": 2,
+     "kind": "gate",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      6,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "south-st",
+     "name": "",
+     "x": -0.025,
+     "y": -0.107,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      3,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-0",
+     "name": "",
+     "x": 0.129,
+     "y": 0.0,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      17,
+      0.8
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-1",
+     "name": "",
+     "x": 0.112,
+     "y": 0.054,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      15,
+      0.8
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-2",
+     "name": "",
+     "x": 0.073,
+     "y": 0.092,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      14,
+      0.7
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-3",
+     "name": "",
+     "x": 0.029,
+     "y": 0.125,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      13,
+      0.7
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-4",
+     "name": "",
+     "x": -0.026,
+     "y": 0.114,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      12,
+      0.6
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-5",
+     "name": "",
+     "x": -0.079,
+     "y": 0.099,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      11,
+      0.5
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-6",
+     "name": "",
+     "x": -0.106,
+     "y": 0.051,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      9,
+      0.5
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-7",
+     "name": "",
+     "x": -0.118,
+     "y": 0.0,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      8,
+      0.4
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-8",
+     "name": "",
+     "x": -0.114,
+     "y": -0.055,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      7,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-9",
+     "name": "",
+     "x": -0.085,
+     "y": -0.106,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      6,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-10",
+     "name": "",
+     "x": -0.026,
+     "y": -0.116,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      4,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-11",
+     "name": "",
+     "x": 0.027,
+     "y": -0.118,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      5,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-12",
+     "name": "",
+     "x": 0.082,
+     "y": -0.102,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      6,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-13",
+     "name": "",
+     "x": 0.125,
+     "y": -0.06,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      8,
+      0.4
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "lane-0",
+     "name": "",
+     "x": -0.057,
+     "y": -0.135,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      5,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "x-0",
+     "name": "",
+     "x": -0.022,
+     "y": -0.116,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      4,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "wall-0",
+     "name": "",
+     "x": 0.213,
+     "y": 0.0,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-1",
+     "name": "",
+     "x": 0.189,
+     "y": 0.078,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-2",
+     "name": "",
+     "x": 0.149,
+     "y": 0.149,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-3",
+     "name": "",
+     "x": 0.081,
+     "y": 0.197,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-5",
+     "name": "",
+     "x": -0.082,
+     "y": 0.197,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-6",
+     "name": "",
+     "x": -0.152,
+     "y": 0.152,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-7",
+     "name": "",
+     "x": -0.189,
+     "y": 0.078,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-8",
+     "name": "",
+     "x": -0.213,
+     "y": 0.0,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-9",
+     "name": "",
+     "x": -0.19,
+     "y": -0.079,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-10",
+     "name": "",
+     "x": -0.144,
+     "y": -0.144,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-11",
+     "name": "",
+     "x": -0.083,
+     "y": -0.2,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-13",
+     "name": "",
+     "x": 0.082,
+     "y": -0.198,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-14",
+     "name": "",
+     "x": 0.15,
+     "y": -0.15,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-15",
+     "name": "",
+     "x": 0.196,
+     "y": -0.081,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "slot-market-1",
+     "name": "North Road·1",
+     "x": 0.037,
+     "y": 0.045,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      5,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-market-2",
+     "name": "North Road·2",
+     "x": 0.002,
+     "y": 0.152,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      7,
+      0.4
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-market-3",
+     "name": "South Road·1",
+     "x": -0.034,
+     "y": -0.048,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      5,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-market-4",
+     "name": "South Road·2",
+     "x": -0.003,
+     "y": -0.105,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      4,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-market-5",
+     "name": "South Road·3",
+     "x": -0.025,
+     "y": -0.171,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      7,
+      0.4
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-ring-0-6",
+     "name": "巷·1",
+     "x": 0.1,
+     "y": 0.02,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      16,
+      0.8
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-ring-0-7",
+     "name": "巷·2",
+     "x": 0.108,
+     "y": 0.089,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      15,
+      0.8
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-ring-0-8",
+     "name": "巷·3",
+     "x": 0.038,
+     "y": 0.091,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      14,
+      0.7
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-ring-0-9",
+     "name": "巷·4",
+     "x": -0.058,
+     "y": 0.128,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      11,
+      0.6
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-ring-0-10",
+     "name": "巷·5",
+     "x": -0.073,
+     "y": 0.064,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      10,
+      0.5
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-ring-0-11",
+     "name": "巷·6",
+     "x": -0.133,
+     "y": 0.031,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      9,
+      0.4
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-ring-0-12",
+     "name": "巷·7",
+     "x": -0.094,
+     "y": -0.026,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      8,
+      0.4
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-ring-0-13",
+     "name": "巷·8",
+     "x": -0.119,
+     "y": -0.091,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      6,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-ring-0-14",
+     "name": "巷·9",
+     "x": -0.052,
+     "y": -0.089,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      5,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-ring-0-15",
+     "name": "巷·10",
+     "x": 0.061,
+     "y": -0.131,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      7,
+      0.4
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-ring-0-16",
+     "name": "巷·11",
+     "x": 0.088,
+     "y": -0.065,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      8,
+      0.4
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "tavern",
+     "name": "Wayside Tavern",
+     "x": 0.04,
+     "y": -0.02,
+     "tier": 1,
+     "kind": "place",
+     "approx": false,
+     "note": "Warm roadside inn and taproom.",
+     "since": 1,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      0,
+      0
+     ],
+     "from_here_time_sources": []
+    }
+   ],
+   "edges": [
+    {
+     "a": "market",
+     "b": "north-st",
+     "min": 2.4,
+     "mi": 0.12,
+     "label": "2.4min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "north-st",
+     "b": "gate-north",
+     "min": 2.4,
+     "mi": 0.12,
+     "label": "2.4min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "market",
+     "b": "south-st",
+     "min": 2.4,
+     "mi": 0.12,
+     "label": "2.4min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "south-st",
+     "b": "x-0",
+     "min": 0.5,
+     "mi": 0.025,
+     "label": "0.5min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "x-0",
+     "b": "gate-south",
+     "min": 2.2,
+     "mi": 0.11,
+     "label": "2.2min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-0",
+     "b": "ring-1",
+     "min": 1.2,
+     "mi": 0.06,
+     "label": "1.2min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-1",
+     "b": "ring-2",
+     "min": 1.2,
+     "mi": 0.06,
+     "label": "1.2min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-2",
+     "b": "ring-3",
+     "min": 1.2,
+     "mi": 0.06,
+     "label": "1.2min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-3",
+     "b": "ring-4",
+     "min": 1.2,
+     "mi": 0.06,
+     "label": "1.2min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-4",
+     "b": "ring-5",
+     "min": 1.2,
+     "mi": 0.06,
+     "label": "1.2min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-5",
+     "b": "ring-6",
+     "min": 1.2,
+     "mi": 0.06,
+     "label": "1.2min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-6",
+     "b": "ring-7",
+     "min": 1.2,
+     "mi": 0.06,
+     "label": "1.2min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-7",
+     "b": "ring-8",
+     "min": 1.2,
+     "mi": 0.06,
+     "label": "1.2min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-8",
+     "b": "ring-9",
+     "min": 1.3,
+     "mi": 0.065,
+     "label": "1.3min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-9",
+     "b": "ring-10",
+     "min": 1.3,
+     "mi": 0.065,
+     "label": "1.3min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-10",
+     "b": "x-0",
+     "min": 0.5,
+     "mi": 0.025,
+     "label": "0.5min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "x-0",
+     "b": "ring-11",
+     "min": 1.1,
+     "mi": 0.055,
+     "label": "1.1min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-11",
+     "b": "ring-12",
+     "min": 1.3,
+     "mi": 0.065,
+     "label": "1.3min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-12",
+     "b": "ring-13",
+     "min": 1.3,
+     "mi": 0.065,
+     "label": "1.3min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-10",
+     "b": "lane-0",
+     "min": 0.8,
+     "mi": 0.04,
+     "label": "0.8min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-market-1",
+     "b": "north-st",
+     "min": 1.3,
+     "mi": 0.065,
+     "label": "1.3min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-market-2",
+     "b": "gate-north",
+     "min": 1.3,
+     "mi": 0.065,
+     "label": "1.3min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-market-3",
+     "b": "south-st",
+     "min": 1.3,
+     "mi": 0.065,
+     "label": "1.3min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-market-4",
+     "b": "x-0",
+     "min": 0.5,
+     "mi": 0.025,
+     "label": "0.5min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-market-5",
+     "b": "gate-south",
+     "min": 1.2,
+     "mi": 0.06,
+     "label": "1.2min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-ring-0-6",
+     "b": "ring-1",
+     "min": 0.8,
+     "mi": 0.04,
+     "label": "0.8min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-ring-0-7",
+     "b": "ring-2",
+     "min": 0.8,
+     "mi": 0.04,
+     "label": "0.8min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-ring-0-8",
+     "b": "ring-3",
+     "min": 0.8,
+     "mi": 0.04,
+     "label": "0.8min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-ring-0-9",
+     "b": "ring-5",
+     "min": 0.8,
+     "mi": 0.04,
+     "label": "0.8min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-ring-0-10",
+     "b": "ring-6",
+     "min": 0.8,
+     "mi": 0.04,
+     "label": "0.8min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-ring-0-11",
+     "b": "ring-7",
+     "min": 0.8,
+     "mi": 0.04,
+     "label": "0.8min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-ring-0-12",
+     "b": "ring-8",
+     "min": 0.8,
+     "mi": 0.04,
+     "label": "0.8min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-ring-0-13",
+     "b": "ring-9",
+     "min": 0.8,
+     "mi": 0.04,
+     "label": "0.8min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-ring-0-14",
+     "b": "ring-10",
+     "min": 0.8,
+     "mi": 0.04,
+     "label": "0.8min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-ring-0-15",
+     "b": "ring-12",
+     "min": 0.8,
+     "mi": 0.04,
+     "label": "0.8min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-ring-0-16",
+     "b": "ring-13",
+     "min": 0.8,
+     "mi": 0.04,
+     "label": "0.8min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "tavern",
+     "b": "market",
+     "min": 1.0,
+     "mi": 0.05,
+     "label": "1min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    }
+   ],
+   "streets": [
+    {
+     "name": "North Road",
+     "style": "street",
+     "pts": [
+      [
+       0,
+       0
+      ],
+      [
+       0.033,
+       0.103
+      ],
+      [
+       0.015,
+       0.209
+      ]
+     ]
+    },
+    {
+     "name": "South Road",
+     "style": "street",
+     "pts": [
+      [
+       0,
+       0
+      ],
+      [
+       -0.025,
+       -0.107
+      ],
+      [
+       -0.022,
+       -0.116
+      ],
+      [
+       0.013,
+       -0.21
+      ]
+     ]
+    },
+    {
+     "name": "",
+     "style": "lane",
+     "pts": [
+      [
+       0.129,
+       0.0
+      ],
+      [
+       0.112,
+       0.054
+      ],
+      [
+       0.073,
+       0.092
+      ],
+      [
+       0.029,
+       0.125
+      ],
+      [
+       -0.026,
+       0.114
+      ],
+      [
+       -0.079,
+       0.099
+      ],
+      [
+       -0.106,
+       0.051
+      ],
+      [
+       -0.118,
+       0.0
+      ],
+      [
+       -0.114,
+       -0.055
+      ],
+      [
+       -0.085,
+       -0.106
+      ],
+      [
+       -0.026,
+       -0.116
+      ],
+      [
+       -0.022,
+       -0.116
+      ],
+      [
+       0.027,
+       -0.118
+      ],
+      [
+       0.082,
+       -0.102
+      ],
+      [
+       0.125,
+       -0.06
+      ]
+     ]
+    },
+    {
+     "name": "",
+     "style": "lane",
+     "pts": [
+      [
+       -0.026,
+       -0.116
+      ],
+      [
+       -0.057,
+       -0.135
+      ]
+     ]
+    }
+   ],
+   "areas": [],
+   "wall": [
+    [
+     -0.293,
+     0.0
+    ],
+    [
+     -0.282,
+     -0.04
+    ],
+    [
+     -0.259,
+     -0.119
+    ],
+    [
+     -0.213,
+     -0.184
+    ],
+    [
+     -0.184,
+     -0.213
+    ],
+    [
+     -0.123,
+     -0.269
+    ],
+    [
+     -0.083,
+     -0.28
+    ],
+    [
+     0.013,
+     -0.21
+    ],
+    [
+     0.122,
+     -0.267
+    ],
+    [
+     0.19,
+     -0.219
+    ],
+    [
+     0.219,
+     -0.19
+    ],
+    [
+     0.265,
+     -0.121
+    ],
+    [
+     0.276,
+     -0.081
+    ],
+    [
+     0.293,
+     0.0
+    ],
+    [
+     0.282,
+     0.04
+    ],
+    [
+     0.258,
+     0.118
+    ],
+    [
+     0.218,
+     0.189
+    ],
+    [
+     0.189,
+     0.218
+    ],
+    [
+     0.121,
+     0.266
+    ],
+    [
+     0.015,
+     0.209
+    ],
+    [
+     -0.082,
+     0.277
+    ],
+    [
+     -0.122,
+     0.266
+    ],
+    [
+     -0.192,
+     0.221
+    ],
+    [
+     -0.221,
+     0.192
+    ],
+    [
+     -0.258,
+     0.118
+    ],
+    [
+     -0.282,
+     0.04
+    ]
+   ]
+  }
+ },
+ "region": {
+  "title": "__CAMPAIGN_TITLE__",
+  "image": null,
+  "art": "procedural",
+  "size": [
+   800,
+   560
+  ],
+  "px_per_mile": 10.0,
+  "source": "Starter region (procedural parchment map).",
+  "here": "town",
+  "focus": "town",
+  "pins": [
+   {
+    "id": "town",
+    "name": "Frontier Town",
+    "at": [
+     400,
+     280
+    ],
+    "approx": false,
+    "note": "Frontier trade settlement.",
+    "layer": "town",
+    "target": null,
+    "tier": 1,
+    "min_zoom": -4,
+    "inside": [
+     "Wayside Tavern"
+    ],
+    "details": []
+   }
+  ],
+  "routes": []
+ }
+}

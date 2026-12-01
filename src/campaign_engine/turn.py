@@ -1843,6 +1843,17 @@ def _commit(state, narration, attempt):
         from .mapcli import scene_hint
         if map_hint := scene_hint(st, arrived=True, ents=ents):
             result['notes'].append(map_hint)
+    from . import mapgen
+    if mapgen.MAP.exists() and (
+        state['scene'].get('location_id') != st['scene'].get('location_id')
+        or 'sessions/entities.yaml' in ctx.files
+        or 'sessions/places.yaml' in ctx.files
+        or not mapgen.OUT.exists()
+    ):
+        try:
+            mapgen.write_atlas(mapgen.build()[0])
+        except Exception:  # noqa: BLE001
+            pass
     from .provision import background_line
     result['background'] = background_line(st, at_commit=True)  # 只排队回执，CLI 外层输出成功后才记“提示过”
     result['changes'] = '；'.join(x for p in per for x in front(p))

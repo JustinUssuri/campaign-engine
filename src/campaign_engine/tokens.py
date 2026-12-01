@@ -169,15 +169,13 @@ TYPE_GLYPHS = {
     ),
 }
 
-ACTOR_PORTRAIT_SPECS = {
-    'pc-001-elf': ('assets/thumbs/thalia_elf_v3.webp', (120, 15, 520, 415)),
-    'npc-raymond': ('assets/thumbs/raymond_v3.webp', (140, 25, 480, 365)),
-    'npc-mira-001': ('assets/thumbs/mira_v8.webp', (145, 15, 485, 355)),
-    'npc-sharin': ('assets/thumbs/sharin_v2.webp', (150, 20, 490, 360)),
-    'npc-messemprar-nisa': ('assets/thumbs/nisa_v1.webp', (140, 10, 480, 350)),
-    'npc-platinum-rheshaar': ('assets/thumbs/rheshaar_v2.webp', (140, 0, 500, 360)),
-    'npc-tilda': ('reference/portraits/thumbs/tilda_v1.webp', (145, 25, 485, 365)),
-}
+def load_token_specs(root: Path) -> dict:
+    """Load optional per-campaign portrait/cutout specs from `world/tokens.yaml`."""
+    path = Path(root) / 'world' / 'tokens.yaml'
+    if not path.is_file():
+        return {}
+    import yaml
+    return yaml.safe_load(path.read_text(encoding='utf-8')) or {}
 
 
 def slugify(text: str) -> str:
@@ -279,29 +277,53 @@ def ensure_type_tokens(target_dir: Path):
 
 
 def build_actor_tokens(root: Path, out_dir: Path | None = None, size: int = 256):
-    """Crop registered portrait assets and overhead Copper Dragon into WebP actor tokens."""
+    """Crop per-campaign portraits and optional cutout tokens declared in `world/tokens.yaml`."""
     from PIL import Image, ImageDraw
+
+    specs = load_token_specs(root)
+    actors = specs.get('actors') or {}
+    cutouts = specs.get('cutouts') or {}
+    if not actors and not cutouts:
+        return []
 
     out_dir = out_dir or (root / 'maps' / 'tokens' / 'actors')
     out_dir.mkdir(parents=True, exist_ok=True)
     written = []
 
-    for token_id, (rel, box) in ACTOR_PORTRAIT_SPECS.items():
-        src = root / rel
+    for token_id, row in actors.items():
+        if isinstance(row, (list, tuple)) and len(row) == 2:
+            rel, box = row
+        elif isinstance(row, dict):
+            rel, box = row.get('src'), row.get('crop')
+        else:
+            continue
+        if not rel:
+            continue
+        src = root / str(rel)
         if not src.is_file():
             continue
-        im = Image.open(src).convert('RGB').crop(box).resize((size, size), Image.Resampling.LANCZOS)
+        im = Image.open(src).convert('RGB')
+        if box and len(box) == 4:
+            im = im.crop(tuple(int(v) for v in box))
+        im = im.resize((size, size), Image.Resampling.LANCZOS)
         dst = out_dir / f'{token_id}.webp'
         im.save(dst, format='WEBP', quality=90)
         written.append(dst)
 
-    dragon_src = root / 'assets/references/copper-dragon-2024/official-overhead.png'
-    if dragon_src.is_file():
+    for token_id, row in cutouts.items():
+        if not isinstance(row, dict) or not row.get('src'):
+            continue
+        src = root / str(row['src'])
+        if not src.is_file():
+            continue
         import numpy as np
-        im = Image.open(dragon_src).convert('RGBA').crop((0, 42, 386, 434))
-        # Mirror left wing onto right wing (y >= 120) so the adjacent middle dragon never intrudes, while keeping head/neck intact.
-        wing_l = im.crop((0, 120, 193, im.height))
-        im.paste(wing_l.transpose(Image.Transpose.FLIP_LEFT_RIGHT), (193, 120))
+        im = Image.open(src).convert('RGBA')
+        if (box := row.get('crop')) and len(box) == 4:
+            im = im.crop(tuple(int(v) for v in box))
+        if (mirror_y := row.get('mirror_left_from_y')) is not None:
+            half_w = im.width // 2
+            wing_l = im.crop((0, int(mirror_y), half_w, im.height))
+            im.paste(wing_l.transpose(Image.Transpose.FLIP_LEFT_RIGHT), (half_w, int(mirror_y)))
         arr = np.asarray(im, dtype=np.uint8).copy()
         rgb_min = arr[..., :3].min(axis=-1)
         white = rgb_min > 238
@@ -314,7 +336,7 @@ def build_actor_tokens(root: Path, out_dir: Path | None = None, size: int = 256)
         draw.ellipse((14, 14, size - 14, size - 14), fill=(36, 30, 28, 255))
         fg = im.resize((int(size * 0.92), int(size * 0.92)), Image.Resampling.LANCZOS)
         bg.alpha_composite(fg, ((size - fg.width) // 2, (size - fg.height) // 2))
-        dst = out_dir / 'pc-001-dragon.webp'
+        dst = out_dir / f'{token_id}.webp'
         bg.convert('RGB').save(dst, format='WEBP', quality=90)
         written.append(dst)
 

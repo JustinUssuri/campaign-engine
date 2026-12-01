@@ -109,6 +109,8 @@ def entity_aliases():
             for k, v in sec.items():
                 if isinstance(v, list):
                     out[k] = [a for a in v if isinstance(a, str) and not a.startswith('?') and len(a) >= 2]
+                elif isinstance(v, str) and not v.startswith('?') and len(v) >= 2:
+                    out[k] = [v]
     return out
 
 
@@ -331,6 +333,8 @@ def build_layer(lid, layer, seen, chain, children):
             wall[i] = list(xy(g))
     out = {'title': layer.get('title', lid), 'pace': layer.get('pace'), 'detail_zoom': layer.get('detail_zoom'), 'here': here,
            'generated': bool(layer.get('generated')),
+           **({'fit_filter': layer['fit_filter']} if layer.get('fit_filter') else {}),
+           **({'legend_note': layer['legend_note']} if layer.get('legend_note') else {}),
            'nodes': out_nodes, 'edges': out_edges, 'streets': streets, 'areas': areas, 'wall': wall}
     return out, [(r, dict(e, layer=lid)) for r, e in fit_report(pos, [e for e in edges if e['src'] != '图'])]
 
@@ -354,20 +358,22 @@ def polyline_midpoint(pts):
 
 
 def build():
-    cfg = yaml.safe_load(MAP.read_text(encoding='utf-8'))
+    from .config import is_en
+    en = is_en()
+    cfg = yaml.safe_load(MAP.read_text(encoding='utf-8')) or {}
     aliases = entity_aliases()
     parents, kids = places_tree()
-    layers = cfg['layers']
-    reg = cfg['region']
-    all_terms = {(lid, k): terms(k, v, aliases) for lid, ly in layers.items() for k, v in ly['nodes'].items()}
-    all_terms.update({('region', k): terms(k, v, aliases) for k, v in reg['pins'].items()})
+    layers = cfg.get('layers') or {}
+    reg = cfg.get('region') or {}
+    all_terms = {(lid, k): terms(k, v, aliases) for lid, ly in layers.items() for k, v in (ly.get('nodes') or {}).items()}
+    all_terms.update({('region', k): terms(k, v, aliases) for k, v in (reg.get('pins') or {}).items()})
     all_terms.update({('waypoint', p['id']): terms(p['id'], p, aliases)
                       for p in reg.get('route_waypoints', []) if p.get('known_only')})
     all_terms.update({('detail', f"{k}:{d['id']}"): terms(d['id'], d, aliases)
-                      for k, v in reg['pins'].items() for d in v.get('details', [])})
+                      for k, v in (reg.get('pins') or {}).items() for d in v.get('details', [])})
     # 挂在城镇下面的地方（places.yaml），回合里出现过的列进弹窗
-    sub = {c for loc in {v.get('loc') for ly in layers.values() for v in ly['nodes'].values()} |
-           {v.get('loc') for v in reg['pins'].values()} if loc for c in descendants(kids, loc)}
+    sub = {c for loc in {v.get('loc') for ly in layers.values() for v in (ly.get('nodes') or {}).values()} |
+           {v.get('loc') for v in (reg.get('pins') or {}).values()} if loc for c in descendants(kids, loc)}
     all_terms.update({('sub', c): [a for a in aliases.get(c, []) if len(a) >= 2] for c in sub})
     seen = first_seen(all_terms)
     chain, when = current_loc(parents)
@@ -385,7 +391,7 @@ def build():
     def link_layer(lid):
         return lid if lid in out_layers or str(lid).startswith('floor-') else None
     pins = []
-    for k, v in reg['pins'].items():
+    for k, v in (reg.get('pins') or {}).items():
         if ('region', k) not in seen and not v.get('always'):
             continue
         details = [{'id': d['id'], 'name': d['name'], 'note': d.get('note', ''),
@@ -412,24 +418,41 @@ def build():
             a, b, lab = route
             if a in pin_ids and b in pin_ids:
                 routes.append({'a': a, 'b': b, 'label': lab})
-    here_pin = next((p['id'] for loc in chain for p in pins if reg['pins'][p['id']].get('loc') == loc), None)
+    reg_pins = reg.get('pins') or {}
+    here_pin = next((p['id'] for loc in chain for p in pins if reg_pins[p['id']].get('loc') == loc), None)
     # 同层的图钉只供初始视口定位，不能替代没有全图图钉的实际地点。
-    focus_pin = here_pin or next((p['id'] for p in pins
-                                 if built_layers.get(reg['pins'][p['id']].get('layer'), {}).get('here')), None)
+    focus_pin = here_pin or reg.get('focus') or next(
+        (p['id'] for p in pins if built_layers.get(reg_pins[p['id']].get('layer'), {}).get('here')), None)
     if not focus_pin:
         focus_pin = next((p['id'] for lid, ly in built_layers.items() if ly['here'] for p in pins
                           if p['id'] == layers[lid].get('origin')), None)
+    if not focus_pin and pins:
+        focus_pin = pins[0]['id']
+    reg_img = ('/' + str(reg['image']).lstrip('/')) if reg.get('image') else None
+    when_label = (f"Day {when.get('campaign_day')} · {date_label(when)}" if en
+                  else f"第{when.get('campaign_day')}天 · {date_label(when)}")
     data = {
-        'when': f"第{when.get('campaign_day')}天 · {date_label(when)}",
+        'when': when_label,
         'hero_name': pov_name(),
-        'campaign_title': cfg_raw().get('title') or reg.get('title') or '战役',
+        'campaign_title': cfg_raw().get('title') or reg.get('title') or ('Campaign' if en else '战役'),
         'layers': out_layers,
-        'region': {'title': reg.get('title', '区域'), 'image': '/' + reg['image'], 'size': reg['size'],
-                   'px_per_mile': reg['px_per_mile'], 'source': reg.get('source', ''), 'here': here_pin,
-                   'focus': focus_pin, 'pins': pins, 'routes': routes},
+        'region': {
+            'title': reg.get('title', 'Region' if en else '区域'),
+            'image': reg_img,
+            'art': reg.get('art') or ('image' if reg_img else 'procedural'),
+            'size': reg.get('size') or [1200, 800],
+            'px_per_mile': reg.get('px_per_mile') or 1.25,
+            'source': reg.get('source', ''),
+            'here': here_pin,
+            'focus': focus_pin,
+            'pins': pins,
+            'routes': routes,
+            **({'route_views': reg['route_views']} if reg.get('route_views') else {}),
+            **({'aliases': reg['aliases']} if reg.get('aliases') else {}),
+        },
     }
     if reg.get('tiles'):
-        data['region']['tiles'] = {**reg['tiles'], 'url': '/' + reg['tiles']['url']}
+        data['region']['tiles'] = {**reg['tiles'], 'url': '/' + str(reg['tiles']['url']).lstrip('/')}
     if reg.get('rivers'):
         data['region']['rivers'] = reg['rivers']
     if waypoints:

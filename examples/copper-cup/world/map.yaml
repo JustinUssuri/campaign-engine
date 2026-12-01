@@ -1,0 +1,601 @@
+layers:
+  tawnwell:
+    title: 陶恩井
+    origin: market
+    detail_zoom: 5
+    generated:
+      seed: 42
+      nodes:
+        market:
+          name: 镇中空场
+          kind: junction
+          at:
+          - 0
+          - 0
+        river-0:
+          name: ''
+          kind: junction
+          at:
+          - 0.251
+          - 0.66
+        river-1:
+          name: ''
+          kind: junction
+          at:
+          - 0.231
+          - 0.352
+        river-2:
+          name: ''
+          kind: junction
+          at:
+          - 0.239
+          - 0.132
+        river-3:
+          name: ''
+          kind: junction
+          at:
+          - 0.237
+          - -0.044
+        river-4:
+          name: ''
+          kind: junction
+          at:
+          - 0.254
+          - -0.22
+        river-5:
+          name: ''
+          kind: junction
+          at:
+          - 0.252
+          - -0.396
+        river-6:
+          name: ''
+          kind: junction
+          at:
+          - 0.259
+          - -0.66
+        quay-0:
+          name: ''
+          kind: junction
+          at:
+          - 0.202
+          - 0.136
+        quay-1:
+          name: ''
+          kind: junction
+          at:
+          - 0.202
+          - 0.048
+        quay-2:
+          name: ''
+          kind: junction
+          at:
+          - 0.202
+          - -0.048
+        quay-3:
+          name: ''
+          kind: junction
+          at:
+          - 0.202
+          - -0.145
+        gate-north:
+          name: ''
+          kind: gate
+          at:
+          - 0.04
+          - 0.228
+        north-st:
+          name: ''
+          kind: junction
+          at:
+          - 0.026
+          - 0.113
+        gate-south:
+          name: ''
+          kind: gate
+          at:
+          - -0.045
+          - -0.227
+        south-st:
+          name: ''
+          kind: junction
+          at:
+          - -0.045
+          - -0.109
+        gate-west:
+          name: ''
+          kind: gate
+          at:
+          - -0.231
+          - -0.001
+        west-st:
+          name: ''
+          kind: junction
+          at:
+          - -0.116
+          - 0.038
+        market-quay:
+          name: ''
+          kind: junction
+          at:
+          - 0.105
+          - 0.006
+        ring-3:
+          name: ''
+          kind: junction
+          at:
+          - 0.032
+          - 0.141
+        ring-4:
+          name: ''
+          kind: junction
+          at:
+          - -0.032
+          - 0.138
+        ring-5:
+          name: ''
+          kind: junction
+          at:
+          - -0.083
+          - 0.104
+        ring-6:
+          name: ''
+          kind: junction
+          at:
+          - -0.129
+          - 0.062
+        ring-7:
+          name: ''
+          kind: junction
+          at:
+          - -0.149
+          - 0.0
+        ring-8:
+          name: ''
+          kind: junction
+          at:
+          - -0.115
+          - -0.055
+        ring-9:
+          name: ''
+          kind: junction
+          at:
+          - -0.093
+          - -0.116
+        ring-10:
+          name: ''
+          kind: junction
+          at:
+          - -0.032
+          - -0.142
+        ring-11:
+          name: ''
+          kind: junction
+          at:
+          - 0.03
+          - -0.133
+        lane-0:
+          name: ''
+          kind: junction
+          at:
+          - -0.155
+          - 0.081
+        lane-1:
+          name: ''
+          kind: junction
+          at:
+          - -0.078
+          - -0.125
+        x-0:
+          name: ''
+          kind: junction
+          at:
+          - 0.029
+          - 0.141
+        x-1:
+          name: ''
+          kind: junction
+          at:
+          - -0.045
+          - -0.136
+        x-2:
+          name: ''
+          kind: junction
+          at:
+          - -0.139
+          - 0.03
+        x-3:
+          name: ''
+          kind: junction
+          at:
+          - -0.131
+          - 0.055
+        x-4:
+          name: ''
+          kind: junction
+          at:
+          - -0.075
+          - -0.124
+        wall-0:
+          name: ''
+          kind: junction
+          at:
+          - 0.216
+          - 0.0
+        wall-1:
+          name: ''
+          kind: junction
+          at:
+          - 0.216
+          - 0.09
+        wall-2:
+          name: ''
+          kind: junction
+          at:
+          - 0.17
+          - 0.17
+        wall-3:
+          name: ''
+          kind: junction
+          at:
+          - 0.091
+          - 0.22
+        wall-5:
+          name: ''
+          kind: junction
+          at:
+          - -0.093
+          - 0.225
+        wall-6:
+          name: ''
+          kind: junction
+          at:
+          - -0.163
+          - 0.163
+        wall-7:
+          name: ''
+          kind: junction
+          at:
+          - -0.217
+          - 0.09
+        wall-9:
+          name: ''
+          kind: junction
+          at:
+          - -0.218
+          - -0.09
+        wall-10:
+          name: ''
+          kind: junction
+          at:
+          - -0.171
+          - -0.171
+        wall-12:
+          name: ''
+          kind: junction
+          at:
+          - -0.0
+          - -0.238
+        wall-13:
+          name: ''
+          kind: junction
+          at:
+          - 0.085
+          - -0.206
+        wall-14:
+          name: ''
+          kind: junction
+          at:
+          - 0.161
+          - -0.161
+        wall-15:
+          name: ''
+          kind: junction
+          at:
+          - 0.211
+          - -0.087
+        slot-quay-0-1:
+          name: 巷·1
+          kind: slot
+          at:
+          - 0.18
+          - 0.092
+          via: quay-1
+        slot-market-2:
+          name: 北山道·1
+          kind: slot
+          at:
+          - -0.008
+          - 0.061
+          via: north-st
+        slot-market-3:
+          name: 北山道·2
+          kind: slot
+          at:
+          - 0.049
+          - 0.125
+          via: x-0
+        slot-market-4:
+          name: 北山道·3
+          kind: slot
+          at:
+          - 0.013
+          - 0.187
+          via: gate-north
+        slot-market-5:
+          name: 南商道·1
+          kind: slot
+          at:
+          - -0.043
+          - -0.046
+          via: south-st
+        slot-market-6:
+          name: 南商道·2
+          kind: slot
+          at:
+          - -0.023
+          - -0.122
+          via: x-1
+        slot-market-7:
+          name: 南商道·3
+          kind: slot
+          at:
+          - -0.067
+          - -0.181
+          via: gate-south
+        slot-market-8:
+          name: 西坡小路·1
+          kind: slot
+          at:
+          - -0.065
+          - -0.002
+          via: west-st
+        slot-market-9:
+          name: 西坡小路·2
+          kind: slot
+          at:
+          - -0.135
+          - 0.055
+          via: x-2
+        slot-market-10:
+          name: 西坡小路·3
+          kind: slot
+          at:
+          - -0.178
+          - -0.006
+          via: gate-west
+        slot-market-11:
+          name: 巷·2
+          kind: slot
+          at:
+          - 0.054
+          - -0.019
+          via: market-quay
+        slot-market-12:
+          name: 巷·3
+          kind: slot
+          at:
+          - 0.145
+          - 0.047
+          via: quay-1
+        slot-ring-3-13:
+          name: 巷·4
+          kind: slot
+          at:
+          - -0.07
+          - 0.139
+          via: ring-5
+        slot-ring-3-14:
+          name: 巷·5
+          kind: slot
+          at:
+          - -0.091
+          - 0.067
+          via: ring-6
+        slot-ring-3-15:
+          name: 巷·6
+          kind: slot
+          at:
+          - -0.151
+          - -0.039
+          via: ring-8
+        slot-ring-3-16:
+          name: 巷·7
+          kind: slot
+          at:
+          - -0.083
+          - -0.078
+          via: ring-9
+        slot-ring-3-17:
+          name: 巷·8
+          kind: slot
+          at:
+          - -0.093
+          - -0.14
+          via: x-4
+      streets:
+      - name: 陶恩溪
+        path:
+        - river-0
+        - river-1
+        - river-2
+        - river-3
+        - river-4
+        - river-5
+        - river-6
+        style: river
+      - name: ''
+        path:
+        - quay-0
+        - quay-1
+        - quay-2
+        - quay-3
+        style: quay
+      - name: 北山道
+        path:
+        - market
+        - north-st
+        - x-0
+        - gate-north
+      - name: 南商道
+        path:
+        - market
+        - south-st
+        - x-1
+        - gate-south
+      - name: 西坡小路
+        path:
+        - market
+        - west-st
+        - x-2
+        - gate-west
+      - name: ''
+        path:
+        - market
+        - market-quay
+        - quay-1
+      - name: ''
+        path:
+        - ring-3
+        - x-0
+        - ring-4
+        - ring-5
+        - ring-6
+        - x-3
+        - x-2
+        - ring-7
+        - ring-8
+        - ring-9
+        - x-4
+        - x-1
+        - ring-10
+        - ring-11
+        style: lane
+      - name: ''
+        path:
+        - west-st
+        - x-3
+        - lane-0
+        style: lane
+      - name: ''
+        path:
+        - south-st
+        - x-4
+        - lane-1
+        style: lane
+      wall:
+      - wall-0
+      - wall-1
+      - wall-2
+      - wall-3
+      - gate-north
+      - wall-5
+      - wall-6
+      - wall-7
+      - gate-west
+      - wall-9
+      - wall-10
+      - gate-south
+      - wall-12
+      - wall-13
+      - wall-14
+      - wall-15
+    generate:
+      seed: 42
+      radius: 0.22
+      river: east
+      gates:
+      - north
+      - south
+      - west
+      names:
+        market: 镇中空场
+        river: 陶恩溪
+        north: 北山道
+        south: 南商道
+        west: 西坡小路
+      lanes: 2
+    nodes:
+      copper-cup:
+        name: 铜杯旅店
+        loc: loc-copper-cup
+        aliases:
+        - 铜杯旅店公共厅
+        - 公共厅
+        near: market
+        anchor:
+        - 0.05
+        - -0.02
+        tier: 1
+        always: true
+        link: floor-copper-cup
+        note: 镇中心路旁的二层旅店兼驿站。
+    edges: []
+region:
+  title: 陶恩井周边
+  art: procedural
+  size:
+  - 900
+  - 620
+  px_per_mile: 12.0
+  focus: tawnwell
+  source: 陶恩井示范开局区域图（程序化羊皮纸底图）。
+  route_views:
+  - id: tawnwell-roads
+    label: 查看周边路网
+    all: true
+  rivers:
+  - id: tawnwell-creek
+    name: 陶恩溪
+    kind: perennial
+    points:
+    - - 520
+      - 60
+    - - 500
+      - 190
+    - - 478
+      - 315
+    - - 465
+      - 440
+    - - 450
+      - 580
+  pins:
+    tawnwell:
+      name: 陶恩井
+      loc: loc-tawnwell
+      at:
+      - 450
+      - 320
+      layer: tawnwell
+      always: true
+      note: 乌坦戈尔山麓的商旅小镇。
+      details:
+      - id: copper-cup
+        name: 铜杯旅店
+        layer: floor-copper-cup
+        note: 二层旅店与地下酒窖
+    hidden-lair:
+      name: 秘密山洞巢穴
+      loc: loc-thalia-hidden-lair
+      at:
+      - 610
+      - 210
+      approx: true
+      always: true
+      note: 通往铜杯地下室矿车暗道的隐蔽山洞。
+  routes:
+  - id: tawnwell-lair-trail
+    name: 东坡山沟小道
+    kind: pack
+    points:
+    - - 450
+      - 320
+    - - 530
+      - 265
+    - - 610
+      - 210
+    requires:
+    - tawnwell
+    - hidden-lair
+    distance_miles: 16
+    note: 穿过干岩冲沟的步行小路。

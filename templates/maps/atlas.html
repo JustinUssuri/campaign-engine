@@ -106,15 +106,23 @@ let regionBase = null, regionBaseKey = null, regionPins = [], regionFocus = null
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// 从这里过去：只有登记或城图量出的分钟才报用时；纯里程按旅行规则另算。
+// 从当前角色所在处到点开的地方：按记过的路程最短的走法连起来
 function fmtTrip(fh, pace, timeSources = []) {
   if (!fh) return '';
   const [min, mi] = fh;
-  if (timeSources.includes('distance')) return `约 ${mi} 英里（按旅行规则计算）`;
-  if (pace === 'caravan' && mi > 15) return `约 ${Math.max(1, Math.round(mi / 20 * 2) / 2)} 天（商队，约 ${Math.round(mi)} 英里）`;
-  if (min < 90) return `约 ${Math.round(min / 5) * 5 || 1} 分钟`;
+  const en = Boolean(window.ccIsEn);
+  if (timeSources.includes('distance')) return en ? `~${mi} mi (see travel rules)` : `约 ${mi} 英里（按旅行规则计算）`;
+  if (pace === 'caravan' && mi > 15) {
+    const days = Math.max(1, Math.round(mi / 20 * 2) / 2);
+    return en ? `~${days} days (caravan, ~${Math.round(mi)} mi)` : `约 ${days} 天（商队，约 ${Math.round(mi)} 英里）`;
+  }
+  if (min < 90) {
+    const m = Math.round(min / 5) * 5 || 1;
+    return en ? `~${m} min` : `约 ${m} 分钟`;
+  }
   const h = min / 60;
-  return `约 ${h < 10 ? Math.round(h * 2) / 2 : Math.round(h)} 小时`;
+  const rh = h < 10 ? Math.round(h * 2) / 2 : Math.round(h);
+  return en ? `~${rh} hr` : `约 ${rh} 小时`;
 }
 
 function label(m, text, cls, minZoom, prio = 10, dir = 'right') {
@@ -142,16 +150,18 @@ const Scale = L.Control.extend({
   options: { position: 'bottomleft' },
   onAdd() { this.el = L.DomUtil.create('div', 'scalebar'); return this.el; },
   update(unitsPerMile) {
+    const en = Boolean(window.ccIsEn);
     if (unitsPerMile === 'ft') {   // 平面图：单位尺
       const pxPerFt = map.getZoomScale(map.getZoom(), 0);
       const ft = [5, 10, 20, 50, 100].find(n => n * pxPerFt >= 60) || 100;
-      this.el.innerHTML = `<i style="width:${Math.round(ft * pxPerFt)}px"></i>${ft} 尺`;
+      this.el.innerHTML = `<i style="width:${Math.round(ft * pxPerFt)}px"></i>${ft} ${en ? 'ft' : '尺'}`;
       return;
     }
     const pxPerMile = map.getZoomScale(map.getZoom(), 0) * unitsPerMile;
     const nice = [0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500];
     const mi = nice.find(n => n * pxPerMile >= 70) || 500;
-    this.el.innerHTML = `<i style="width:${Math.round(mi * pxPerMile)}px"></i>${mi < 1 ? Math.round(mi * 1760) + ' 码（' + mi + ' 英里）' : mi + ' 英里'}`;
+    const lbl = mi < 1 ? `${Math.round(mi * 1760)} ${en ? 'yd' : '码'} (${mi} ${en ? 'mi' : '英里'})` : `${mi} ${en ? 'mi' : '英里'}`;
+    this.el.innerHTML = `<i style="width:${Math.round(mi * pxPerMile)}px"></i>${lbl}`;
   },
 });
 const scale = new Scale().addTo(map);
@@ -225,13 +235,14 @@ function drawLocal(lid, keepView) {
       color: here ? COPPER : INK, weight: here ? 3 : 1.5, dashArray: n.approx ? '2 2' : null,
       fillColor: here ? COPPER : n.kind === 'gate' ? '#efe3c6' : n.tier === 1 ? '#c9a46a' : '#f4ead2', fillOpacity: 1,
     }).addTo(layer);
-    const rows = [`<b>${esc(n.name)}</b>${n.approx ? ' <small>（位置估的）</small>' : ''}`];
+    const en = Boolean(window.ccIsEn);
+    const rows = [`<b>${esc(n.name)}</b>${n.approx ? ` <small>${en ? '(approx.)' : '（位置估的）'}</small>` : ''}`];
     if (n.note) rows.push(esc(n.note));
-    if (n.inside.length) rows.push(`<small>里头知道的：${n.inside.map(esc).join('、')}</small>`);
-    if (n.link && data.layers[n.link]) rows.push(`<a href="#${n.link}">打开「${esc(data.layers[n.link].title)}」→</a>`);
-    if (here) rows.push('<b style="color:' + COPPER + '">' + esc(data.hero_name || '主角') + '在这里</b>');
-    else if (n.from_here) rows.push(`从这里过去${fmtTrip(n.from_here, d.pace, n.from_here_time_sources)}`);
-    if (n.since) rows.push(`<small>第 ${n.since} 天起知道</small>`);
+    if (n.inside.length) rows.push(`<small>${en ? 'Known inside: ' : '里头知道的：'}${n.inside.map(esc).join(en ? ', ' : '、')}</small>`);
+    if (n.link && data.layers[n.link]) rows.push(`<a href="#${n.link}">${en ? 'Open ' : '打开「'}${esc(data.layers[n.link].title)}${en ? ' →' : '」→'}</a>`);
+    if (here) rows.push('<b style="color:' + COPPER + '">' + esc(data.hero_name || (en ? 'Protagonist' : '主角')) + (en ? ' is here' : '在这里') + '</b>');
+    else if (n.from_here) rows.push((en ? 'Travel from here: ' : '从这里过去') + fmtTrip(n.from_here, d.pace, n.from_here_time_sources));
+    if (n.since) rows.push(`<small>${en ? `Known since Day ${n.since}` : `第 ${n.since} 天起知道`}</small>`);
     m.bindPopup(rows.join('<br>'));
     m.on('popupopen', () => drawRoute(d, byId, n.id, route));
     m.on('popupclose', () => route.clearLayers());
@@ -242,13 +253,21 @@ function drawLocal(lid, keepView) {
   map.setMinZoom(d.pace === 'caravan' ? -1 : 2); map.setMaxZoom(d.pace === 'caravan' ? 7 : 11);
   if (!keepView) {
     const named = d.nodes.filter(n => n.name && n.kind !== 'slot' && n.kind !== 'junction');
-    const focus = lid === 'delzimmer' ? named.filter(n => n.tier === 2 || n.kind === 'gate') : named;
-    map.fitBounds(L.latLngBounds(focus.map(n => [n.y, n.x])).pad(0.12));
+    const ff = d.fit_filter;
+    const focus = ff ? named.filter(n => (ff.tiers && ff.tiers.includes(n.tier)) || (ff.kinds && ff.kinds.includes(n.kind))) : named;
+    const viewPts = focus.length ? focus : named;
+    if (viewPts.length) map.fitBounds(L.latLngBounds(viewPts.map(n => [n.y, n.x])).pad(0.12));
   }
-  const hero = esc(data.hero_name || '主角');
-  document.getElementById('legend').innerHTML = (d.here ? `★ 是${hero}现在的位置。点开一个地方，看从这里过去要多久、怎么走（铜色虚线）。` : '点开一个地方看简介。') +
-    '虚线圈＝位置估的。放大看细处。' + (d.generated ? '这座城的街巷是生成器按几条已定的事实画的，从此固定，城里多远照图量。' : '位置是按说过的路程推算的，不是测绘图。') +
-    (lid === 'uthangol' ? '井站之间的里程按商队天数估。' : '');
+  const en = Boolean(window.ccIsEn);
+  const hero = esc(data.hero_name || (en ? 'Protagonist' : '主角'));
+  document.getElementById('legend').innerHTML = (en
+    ? (d.here ? `★ marks ${hero}'s current location. Click any marker for travel time & route (copper dashed line). ` : 'Click any marker for details. ')
+      + 'Dashed ring = approximate location. Zoom in for street details. '
+      + (d.generated ? 'Town streets were procedurally laid out from known facts and remain fixed.' : 'Positions are fitted from reported travel times.')
+    : (d.here ? `★ 是${hero}现在的位置。点开一个地方，看从这里过去要多久、怎么走（铜色虚线）。` : '点开一个地方看简介。')
+      + '虚线圈＝位置估的。放大看细处。'
+      + (d.generated ? '这座城的街巷是生成器按几条已定的事实画的，从此固定，城里多远照图量。' : '位置是按说过的路程推算的，不是测绘图。'))
+    + (d.legend_note ? ' ' + esc(d.legend_note) : '');
 }
 
 function drawRegionRivers(r, bounds) {
@@ -332,13 +351,28 @@ function refreshRegionPins() {
 }
 
 function mapLink(layerId, target) {
+  const en = Boolean(window.ccIsEn);
   const title = layerId?.startsWith('floor-') ? floors.plans?.[layerId.slice(6)]?.title : data.layers[layerId]?.title;
   if (!title) return '';
   const hash = encodeURIComponent(layerId) + (target ? ':' + encodeURIComponent(target) : '');
-  return `<a href="#${hash}">打开「${esc(title)}」→</a>`;
+  return `<a href="#${hash}">${en ? 'Open ' : '打开「'}${esc(title)}${en ? ' →' : '」→'}</a>`;
+}
+
+function drawProceduralRegion(w, h) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  let inner = `<rect x="0" y="0" width="${w}" height="${h}" fill="#e8dab6"/>`;
+  const step = Math.max(80, Math.round(Math.min(w, h) / 8));
+  for (let x = step; x < w; x += step) inner += `<line x1="${x}" y1="0" x2="${x}" y2="${h}" stroke="#d5c49a" stroke-width="1"/>`;
+  for (let y = step; y < h; y += step) inner += `<line x1="0" y1="${y}" x2="${w}" y2="${y}" stroke="#d5c49a" stroke-width="1"/>`;
+  inner += `<rect x="6" y="6" width="${Math.max(10, w - 12)}" height="${Math.max(10, h - 12)}" fill="none" stroke="#b9a379" stroke-width="2"/>`;
+  svg.innerHTML = inner;
+  return svg;
 }
 
 function drawRegion(keepView) {
+  const en = Boolean(window.ccIsEn);
   const r = data.region, [w, h] = r.size;
   unitsPerMile = r.px_per_mile;
   const bounds = [[-h, 0], [0, w]];
@@ -353,15 +387,15 @@ function drawRegion(keepView) {
       fillColor: here ? COPPER : '#efe3c6', fillOpacity: 0.95,
     });
     regionPins.push({ id: p.id, m, minZoom: p.min_zoom ?? -4, here });
-    const rows = [`<b>${esc(p.name)}</b>${p.approx ? ' <small>（位置约略）</small>' : ''}`];
+    const rows = [`<b>${esc(p.name)}</b>${p.approx ? ` <small>${en ? '(approx.)' : '（位置约略）'}</small>` : ''}`];
     if (p.note) rows.push(esc(p.note));
-    if (p.inside.length) rows.push(`<small>城里知道的：${p.inside.map(esc).join('、')}</small>`);
-    if (here) rows.push('<b style="color:' + COPPER + '">' + esc(data.hero_name || '主角') + '在这一带</b>');
+    if (p.inside.length) rows.push(`<small>${en ? 'Known inside: ' : '城里知道的：'}${p.inside.map(esc).join(en ? ', ' : '、')}</small>`);
+    if (here) rows.push('<b style="color:' + COPPER + '">' + esc(data.hero_name || (en ? 'Protagonist' : '主角')) + (en ? ' is in this area' : '在这一带') + '</b>');
     const link = mapLink(p.layer, p.target);
     if (link) rows.push(link);
     for (const detail of p.details || []) {
       const detailLink = mapLink(detail.layer, detail.target);
-      rows.push(`<small><b>${esc(detail.name)}</b>${detail.note ? '：' + esc(detail.note) : ''}${detailLink ? '<br>' + detailLink : ''}</small>`);
+      rows.push(`<small><b>${esc(detail.name)}</b>${detail.note ? (en ? ': ' : '：') + esc(detail.note) : ''}${detailLink ? '<br>' + detailLink : ''}</small>`);
     }
     m.bindPopup(rows.join('<br>'));
     markers[p.id] = m;
@@ -376,11 +410,15 @@ function drawRegion(keepView) {
   }
   refreshRegionPins();
   // 数据刷新只重画标记；保留已加载的底图，也不打断慢网络中的请求。
-  const baseKey = JSON.stringify([r.image, r.size, r.tiles]);
+  const baseKey = JSON.stringify([r.image, r.size, r.tiles, r.art]);
   if (baseKey !== regionBaseKey) {
     if (regionBase) map.removeLayer(regionBase);
     regionBase = L.layerGroup();
-    L.imageOverlay(r.image, bounds, { pane: 'art', zIndex: 0 }).addTo(regionBase);
+    if (r.image) {
+      L.imageOverlay(r.image, bounds, { pane: 'art', zIndex: 0 }).addTo(regionBase);
+    } else {
+      L.svgOverlay(drawProceduralRegion(w, h), bounds, { pane: 'art', interactive: false }).addTo(regionBase);
+    }
     if (r.tiles) L.tileLayer(r.tiles.url, {
       pane: 'art', zIndex: 1, tileSize: r.tiles.size,
       minZoom: -4, maxZoom: 2, minNativeZoom: r.tiles.min_zoom, maxNativeZoom: r.tiles.max_zoom,
@@ -390,10 +428,14 @@ function drawRegion(keepView) {
   }
   // 在区域视角确定后挂载，避免沿用城图缩放请求无关切片。
   if (!map.hasLayer(regionBase)) regionBase.addTo(map);
-  document.getElementById('legend').innerHTML =
-    `${esc(r.source)} 虚线圈为近似定位，含本团地点和后世社区标记。点开图钉看相关地点和路程说明；放大看较小地点。` +
-    (r.rivers?.length ? '蓝色补绘河道按本团已核定水系示意；蓝色虚线为季节性干河床，弯曲位置约略。' : '') +
-    (r.routes?.some(route => route.points) ? ' <a href="#region:uthangol-roads">查看乌坦戈尔路网</a>：棕红为主路，土黄为矿路，灰棕为共用道路；陆路实线可通轻车，陆路虚线仅能步行或驮行；蓝色点线为小船航段。放大显示沿路里程，线形为示意。' : '');
+  const rvLinks = (r.route_views || []).map(v => ` <a href="#region:${esc(v.id)}">${esc(v.label)}</a>`).join('');
+  document.getElementById('legend').innerHTML = en
+    ? `${esc(r.source || '')} Dashed ring = approximate placement. Click any pin for locations and route notes; zoom in for minor landmarks.`
+      + (r.rivers?.length ? ' Blue lines show known rivers; dashed blue lines mark seasonal dry washes.' : '')
+      + (r.routes?.some(route => route.points) ? `${rvLinks} Solid brown/amber = roads; dashed = pack/foot trails; dotted blue = boat legs.` : '')
+    : `${esc(r.source || '')} 虚线圈为近似定位，含本团地点和后世社区标记。点开图钉看相关地点和路程说明；放大看较小地点。`
+      + (r.rivers?.length ? '蓝色补绘河道按本团已核定水系示意；蓝色虚线为季节性干河床，弯曲位置约略。' : '')
+      + (r.routes?.some(route => route.points) ? `${rvLinks} 棕红为主路，土黄为矿路，灰棕为共用道路；陆路实线可通轻车，陆路虚线仅能步行或驮行；蓝色点线为小船航段。放大显示沿路里程，线形为示意。` : '');
 }
 
 // 楼层平面图：maps/floorplans.json（手写），单位尺，y 从临街墙往北；各层按 dx 左右并排
@@ -458,10 +500,13 @@ function drawFloor(pid, keepView) {
     for (const t of f.labels || []) label(pin(pt(t.at)), t.text, 'street', t.min_zoom ?? -99, 3, 'center');
   }
   map.setMinZoom(plan.min_zoom ?? -1); map.setMaxZoom(5);
+  const en = Boolean(window.ccIsEn);
   const context = document.getElementById('floor-context');
-  if (context) context.textContent = plan.context || '去顶俯视 · 同比例分层';
+  if (context) context.textContent = plan.context || (en ? 'Top-down · Scaled Floorplan' : '去顶俯视 · 同比例分层');
   if (!keepView) map.fitBounds(L.latLngBounds(all).pad(plan.art === 'fortress' ? 0.04 : 0.08));
-  document.getElementById('legend').textContent = plan.note + (textured ? ' 点开建筑看尺寸；门槛符号表示入口，开闭沿现场。' : ' 点开一间屋看说明；浅色缺口是门。');
+  document.getElementById('legend').textContent = (plan.note || '') + (en
+    ? (textured ? ' Click rooms for details; threshold symbols mark doorways.' : ' Click any room for notes; light gaps mark doorways.')
+    : (textured ? ' 点开建筑看尺寸；门槛符号表示入口，开闭沿现场。' : ' 点开一间屋看说明；浅色缺口是门。'));
 }
 
 function drawFloorStudy(floorId, sheetId) {
@@ -516,15 +561,11 @@ function buildTabs() {
   el.innerHTML = tabs().map(([id, t]) => `<button data-tab="${id}" role="tab">${esc(t)}</button>`).join('');
   el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
 }
-// 旧陶恩北路直链保留九段原路；全山概览收纳后续登记的道路。
 function regionRoadOverview(focus) {
-  if (focus === 'uthangol-roads') return data.region.routes || [];
-  if (focus !== 'tawnwell-roads') return null;
-  const ids = new Set([
-    'tawnwell-mountain-fork', 'mountain-fork-old-road-midway', 'old-road-midway-bandit-keep',
-    'bandit-keep-uthangol-pass', 'uthangol-pass-northslope-yard', 'mountain-fork-northfork-gravel',
-    'northfork-gravel-narrows', 'northfork-narrows-gully', 'deepcopper-gully-mouth',
-  ]);
+  const view = (data.region.route_views || []).find(v => v.id === focus);
+  if (!view) return null;
+  if (view.all) return data.region.routes || [];
+  const ids = new Set(view.route_ids || []);
   return (data.region.routes || []).filter(route => ids.has(route.id));
 }
 // #图层 或 #图层:地点ID（直接点开那个地方）
@@ -535,10 +576,11 @@ function fromHash() {
     t = 'floor-' + t;
     history.replaceState(null, '', '#' + t + (focus ? ':' + focus : ''));
   }
-  if (t === 'uthangol') {
+  if ((data.region.aliases || []).includes(t)) {
     const pin = data.region.pins.find(p => p.id === focus) ||
       data.region.pins.find(p => (p.details || []).some(d => d.id === focus)) ||
-      data.region.pins.find(p => p.id === 'tawnwell');
+      data.region.pins.find(p => p.id === data.region.focus) ||
+      data.region.pins[0];
     t = 'region'; focus = pin?.id;
     history.replaceState(null, '', '#region' + (focus ? ':' + focus : ''));
   }
@@ -565,10 +607,16 @@ document.getElementById('floor-textures').addEventListener('change', () => { if 
 
 async function load(first) {
   try {
+    await window.ccConfigPromise;
+    const en = Boolean(window.ccIsEn);
     const res = await fetch('/maps/atlas.json', { cache: 'no-store' });
+    if (!res.ok) throw new SyntaxError('JSON missing');
     const next = await res.json();
     const previousFloors = JSON.stringify(floors);
-    try { floors = await (await fetch('/maps/floorplans.json', { cache: 'no-store' })).json(); } catch (e) { console.error(e); }
+    try {
+      const fRes = await fetch('/maps/floorplans.json', { cache: 'no-store' });
+      if (fRes.ok) floors = await fRes.json();
+    } catch (e) { console.error(e); }
     const changed = JSON.stringify(next) !== JSON.stringify(data) || previousFloors !== JSON.stringify(floors);
     data = next;
     document.getElementById('meta').textContent = data.when;
@@ -578,7 +626,10 @@ async function load(first) {
       tabs().some(([id]) => id === tab) ? show(tab, true) : fromHash();
     }
   } catch (e) {
-    if (first) document.getElementById('legend').textContent = (e instanceof SyntaxError && /JSON/.test(e.message) ? '读不到 maps/atlas.json：先跑 campaign map build。' : '地图画出错：' + e.message);
+    const en = Boolean(window.ccIsEn);
+    if (first) document.getElementById('legend').textContent = (e instanceof SyntaxError && /JSON/.test(e.message)
+      ? (en ? 'No maps/atlas.json found yet: run `campaign map build`.' : '读不到 maps/atlas.json：先跑 campaign map build。')
+      : (en ? 'Map render error: ' : '地图画出错：') + e.message);
     console.error(e);
   }
 }

@@ -1,0 +1,426 @@
+layers:
+  town:
+    title: 起点小镇
+    origin: market
+    detail_zoom: 5
+    generated:
+      seed: 7
+      nodes:
+        market:
+          name: 镇广场
+          kind: junction
+          at:
+          - 0
+          - 0
+        gate-north:
+          name: ''
+          kind: gate
+          at:
+          - 0.015
+          - 0.209
+        north-st:
+          name: ''
+          kind: junction
+          at:
+          - 0.033
+          - 0.103
+        gate-south:
+          name: ''
+          kind: gate
+          at:
+          - 0.013
+          - -0.21
+        south-st:
+          name: ''
+          kind: junction
+          at:
+          - -0.025
+          - -0.107
+        ring-0:
+          name: ''
+          kind: junction
+          at:
+          - 0.129
+          - 0.0
+        ring-1:
+          name: ''
+          kind: junction
+          at:
+          - 0.112
+          - 0.054
+        ring-2:
+          name: ''
+          kind: junction
+          at:
+          - 0.073
+          - 0.092
+        ring-3:
+          name: ''
+          kind: junction
+          at:
+          - 0.029
+          - 0.125
+        ring-4:
+          name: ''
+          kind: junction
+          at:
+          - -0.026
+          - 0.114
+        ring-5:
+          name: ''
+          kind: junction
+          at:
+          - -0.079
+          - 0.099
+        ring-6:
+          name: ''
+          kind: junction
+          at:
+          - -0.106
+          - 0.051
+        ring-7:
+          name: ''
+          kind: junction
+          at:
+          - -0.118
+          - 0.0
+        ring-8:
+          name: ''
+          kind: junction
+          at:
+          - -0.114
+          - -0.055
+        ring-9:
+          name: ''
+          kind: junction
+          at:
+          - -0.085
+          - -0.106
+        ring-10:
+          name: ''
+          kind: junction
+          at:
+          - -0.026
+          - -0.116
+        ring-11:
+          name: ''
+          kind: junction
+          at:
+          - 0.027
+          - -0.118
+        ring-12:
+          name: ''
+          kind: junction
+          at:
+          - 0.082
+          - -0.102
+        ring-13:
+          name: ''
+          kind: junction
+          at:
+          - 0.125
+          - -0.06
+        lane-0:
+          name: ''
+          kind: junction
+          at:
+          - -0.057
+          - -0.135
+        x-0:
+          name: ''
+          kind: junction
+          at:
+          - -0.022
+          - -0.116
+        wall-0:
+          name: ''
+          kind: junction
+          at:
+          - 0.213
+          - 0.0
+        wall-1:
+          name: ''
+          kind: junction
+          at:
+          - 0.189
+          - 0.078
+        wall-2:
+          name: ''
+          kind: junction
+          at:
+          - 0.149
+          - 0.149
+        wall-3:
+          name: ''
+          kind: junction
+          at:
+          - 0.081
+          - 0.197
+        wall-5:
+          name: ''
+          kind: junction
+          at:
+          - -0.082
+          - 0.197
+        wall-6:
+          name: ''
+          kind: junction
+          at:
+          - -0.152
+          - 0.152
+        wall-7:
+          name: ''
+          kind: junction
+          at:
+          - -0.189
+          - 0.078
+        wall-8:
+          name: ''
+          kind: junction
+          at:
+          - -0.213
+          - 0.0
+        wall-9:
+          name: ''
+          kind: junction
+          at:
+          - -0.19
+          - -0.079
+        wall-10:
+          name: ''
+          kind: junction
+          at:
+          - -0.144
+          - -0.144
+        wall-11:
+          name: ''
+          kind: junction
+          at:
+          - -0.083
+          - -0.2
+        wall-13:
+          name: ''
+          kind: junction
+          at:
+          - 0.082
+          - -0.198
+        wall-14:
+          name: ''
+          kind: junction
+          at:
+          - 0.15
+          - -0.15
+        wall-15:
+          name: ''
+          kind: junction
+          at:
+          - 0.196
+          - -0.081
+        slot-market-1:
+          name: 北门大道·1
+          kind: slot
+          at:
+          - 0.037
+          - 0.045
+          via: north-st
+        slot-market-2:
+          name: 北门大道·2
+          kind: slot
+          at:
+          - 0.002
+          - 0.152
+          via: gate-north
+        slot-market-3:
+          name: 南门大道·1
+          kind: slot
+          at:
+          - -0.034
+          - -0.048
+          via: south-st
+        slot-market-4:
+          name: 南门大道·2
+          kind: slot
+          at:
+          - -0.003
+          - -0.105
+          via: x-0
+        slot-market-5:
+          name: 南门大道·3
+          kind: slot
+          at:
+          - -0.025
+          - -0.171
+          via: gate-south
+        slot-ring-0-6:
+          name: 巷·1
+          kind: slot
+          at:
+          - 0.1
+          - 0.02
+          via: ring-1
+        slot-ring-0-7:
+          name: 巷·2
+          kind: slot
+          at:
+          - 0.108
+          - 0.089
+          via: ring-2
+        slot-ring-0-8:
+          name: 巷·3
+          kind: slot
+          at:
+          - 0.038
+          - 0.091
+          via: ring-3
+        slot-ring-0-9:
+          name: 巷·4
+          kind: slot
+          at:
+          - -0.058
+          - 0.128
+          via: ring-5
+        slot-ring-0-10:
+          name: 巷·5
+          kind: slot
+          at:
+          - -0.073
+          - 0.064
+          via: ring-6
+        slot-ring-0-11:
+          name: 巷·6
+          kind: slot
+          at:
+          - -0.133
+          - 0.031
+          via: ring-7
+        slot-ring-0-12:
+          name: 巷·7
+          kind: slot
+          at:
+          - -0.094
+          - -0.026
+          via: ring-8
+        slot-ring-0-13:
+          name: 巷·8
+          kind: slot
+          at:
+          - -0.119
+          - -0.091
+          via: ring-9
+        slot-ring-0-14:
+          name: 巷·9
+          kind: slot
+          at:
+          - -0.052
+          - -0.089
+          via: ring-10
+        slot-ring-0-15:
+          name: 巷·10
+          kind: slot
+          at:
+          - 0.061
+          - -0.131
+          via: ring-12
+        slot-ring-0-16:
+          name: 巷·11
+          kind: slot
+          at:
+          - 0.088
+          - -0.065
+          via: ring-13
+      streets:
+      - name: 北门大道
+        path:
+        - market
+        - north-st
+        - gate-north
+      - name: 南门大道
+        path:
+        - market
+        - south-st
+        - x-0
+        - gate-south
+      - name: ''
+        path:
+        - ring-0
+        - ring-1
+        - ring-2
+        - ring-3
+        - ring-4
+        - ring-5
+        - ring-6
+        - ring-7
+        - ring-8
+        - ring-9
+        - ring-10
+        - x-0
+        - ring-11
+        - ring-12
+        - ring-13
+        style: lane
+      - name: ''
+        path:
+        - ring-10
+        - lane-0
+        style: lane
+      wall:
+      - wall-0
+      - wall-1
+      - wall-2
+      - wall-3
+      - gate-north
+      - wall-5
+      - wall-6
+      - wall-7
+      - wall-8
+      - wall-9
+      - wall-10
+      - wall-11
+      - gate-south
+      - wall-13
+      - wall-14
+      - wall-15
+    generate:
+      seed: 7
+      radius: 0.2
+      river: none
+      gates:
+      - north
+      - south
+      names:
+        market: 镇广场
+        north: 北门大道
+        south: 南门大道
+      lanes: 1
+    nodes:
+      tavern:
+        name: 小酒馆
+        loc: loc-tavern
+        near: market
+        anchor:
+        - 0.04
+        - -0.02
+        tier: 1
+        always: true
+        note: 温暖干燥的路边小酒馆。
+    edges: []
+region:
+  title: __CAMPAIGN_TITLE__
+  art: procedural
+  size:
+  - 800
+  - 560
+  px_per_mile: 10.0
+  focus: town
+  source: 开局示范区域图（程序化羊皮纸底图）。
+  pins:
+    town:
+      name: 起点小镇
+      loc: loc-town
+      at:
+      - 400
+      - 280
+      layer: town
+      always: true
+      note: 商路沿线的边境小镇。
+  routes: []

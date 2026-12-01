@@ -1,0 +1,333 @@
+{
+ "scale": 5,
+ "scene": "Copper Cup Common Room · Day 1 Evening",
+ "round": null,
+ "time": "地形预览",
+ "cols": 16,
+ "rows": 12,
+ "terrain": {
+  "rug": [
+   "C6:G9"
+  ]
+ },
+ "tokens": [
+  {
+   "id": "pc-001",
+   "name": "Thalia",
+   "cell": "K6",
+   "side": "pc",
+   "avatar": "/maps/tokens/types/dragon.svg"
+  },
+  {
+   "id": "npc-hubert",
+   "name": "Hubert",
+   "cell": "M4",
+   "side": "ally",
+   "avatar": "/maps/tokens/types/humanoid.svg"
+  },
+  {
+   "id": "npc-raymond",
+   "name": "Raymond",
+   "cell": "L3",
+   "side": "ally",
+   "avatar": "/maps/tokens/types/humanoid.svg"
+  },
+  {
+   "id": "npc-mira-001",
+   "name": "Mira",
+   "cell": "K3",
+   "side": "ally",
+   "avatar": "/maps/tokens/types/humanoid.svg"
+  }
+ ],
+ "note": "Day 1 evening at the Copper Cup Common Room. Toggle walls, doors, or lighting, or click two squares to measure distance.",
+ "vtt": {
+  "format": 0.2,
+  "file": "maps/battle.dd2vtt",
+  "bg": "/maps/battle_bg.png?v=4464036b02",
+  "pixels_per_grid": 72,
+  "origin": {
+   "x": 0.0,
+   "y": 0.0
+  },
+  "size": {
+   "x": 16.0,
+   "y": 12.0
+  },
+  "walls": [
+   [
+    {
+     "x": 0.0,
+     "y": 0.0
+    },
+    {
+     "x": 16.0,
+     "y": 0.0
+    }
+   ],
+   [
+    {
+     "x": 16.0,
+     "y": 0.0
+    },
+    {
+     "x": 16.0,
+     "y": 2.0
+    }
+   ],
+   [
+    {
+     "x": 16.0,
+     "y": 2.0
+    },
+    {
+     "x": 13.0,
+     "y": 2.0
+    }
+   ],
+   [
+    {
+     "x": 11.0,
+     "y": 2.0
+    },
+    {
+     "x": 0.0,
+     "y": 2.0
+    }
+   ],
+   [
+    {
+     "x": 0.0,
+     "y": 2.0
+    },
+    {
+     "x": 0.0,
+     "y": 0.0
+    }
+   ],
+   [
+    {
+     "x": 1.0,
+     "y": 2.0
+    },
+    {
+     "x": 11.0,
+     "y": 2.0
+    }
+   ],
+   [
+    {
+     "x": 13.0,
+     "y": 2.0
+    },
+    {
+     "x": 15.0,
+     "y": 2.0
+    }
+   ],
+   [
+    {
+     "x": 15.0,
+     "y": 2.0
+    },
+    {
+     "x": 15.0,
+     "y": 10.0
+    }
+   ],
+   [
+    {
+     "x": 14.0,
+     "y": 10.0
+    },
+    {
+     "x": 6.0,
+     "y": 10.0
+    }
+   ],
+   [
+    {
+     "x": 4.0,
+     "y": 10.0
+    },
+    {
+     "x": 1.0,
+     "y": 10.0
+    }
+   ],
+   [
+    {
+     "x": 1.0,
+     "y": 10.0
+    },
+    {
+     "x": 1.0,
+     "y": 2.0
+    }
+   ],
+   [
+    {
+     "x": 1.0,
+     "y": 10.0
+    },
+    {
+     "x": 4.0,
+     "y": 10.0
+    }
+   ],
+   [
+    {
+     "x": 6.0,
+     "y": 10.0
+    },
+    {
+     "x": 14.0,
+     "y": 10.0
+    }
+   ],
+   [
+    {
+     "x": 15.0,
+     "y": 10.0
+    },
+    {
+     "x": 15.0,
+     "y": 12.0
+    }
+   ],
+   [
+    {
+     "x": 15.0,
+     "y": 12.0
+    },
+    {
+     "x": 1.0,
+     "y": 12.0
+    }
+   ],
+   [
+    {
+     "x": 1.0,
+     "y": 12.0
+    },
+    {
+     "x": 1.0,
+     "y": 10.0
+    }
+   ]
+  ],
+  "objects": [
+   [
+    {
+     "x": 10.5,
+     "y": 4.5
+    },
+    {
+     "x": 14.0,
+     "y": 4.5
+    },
+    {
+     "x": 14.0,
+     "y": 5.2
+    },
+    {
+     "x": 10.5,
+     "y": 5.2
+    },
+    {
+     "x": 10.5,
+     "y": 4.5
+    }
+   ]
+  ],
+  "portals": [
+   {
+    "index": 1,
+    "position": {
+     "x": 12.0,
+     "y": 2.0
+    },
+    "bounds": [
+     {
+      "x": 11.0,
+      "y": 2.0
+     },
+     {
+      "x": 13.0,
+      "y": 2.0
+     }
+    ],
+    "rotation": 0.0,
+    "closed": true,
+    "freestanding": false
+   },
+   {
+    "index": 2,
+    "position": {
+     "x": 5.0,
+     "y": 10.0
+    },
+    "bounds": [
+     {
+      "x": 4.0,
+      "y": 10.0
+     },
+     {
+      "x": 6.0,
+      "y": 10.0
+     }
+    ],
+    "rotation": 0.0,
+    "closed": true,
+    "freestanding": false
+   },
+   {
+    "index": 3,
+    "position": {
+     "x": 14.5,
+     "y": 10.0
+    },
+    "bounds": [
+     {
+      "x": 14.0,
+      "y": 10.0
+     },
+     {
+      "x": 15.0,
+      "y": 10.0
+     }
+    ],
+    "rotation": 0.0,
+    "closed": true,
+    "freestanding": false
+   }
+  ],
+  "lights": [
+   {
+    "position": {
+     "x": 3.5,
+     "y": 8.5
+    },
+    "range": 7.5,
+    "intensity": 1.0,
+    "color": "f0a04b",
+    "shadows": true
+   },
+   {
+    "position": {
+     "x": 11.5,
+     "y": 4.5
+    },
+    "range": 5.0,
+    "intensity": 0.85,
+    "color": "f2b866",
+    "shadows": true
+   }
+  ],
+  "environment": {
+   "baked_lighting": true,
+   "ambient_light": "666c80"
+  }
+ },
+ "prepared_for": "Copper Cup Common Room"
+}

@@ -1,0 +1,2441 @@
+{
+ "when": "Day 1 · 1501 DR Flamerule 1 (Summer) · Dry Season",
+ "hero_name": "Thalia",
+ "campaign_title": "The Copper Cup & The Dragon",
+ "layers": {
+  "tawnwell": {
+   "title": "Tawnwell",
+   "pace": null,
+   "detail_zoom": 5,
+   "here": "copper-cup",
+   "generated": true,
+   "nodes": [
+    {
+     "id": "market",
+     "name": "Town Square",
+     "x": 0,
+     "y": 0,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      1,
+      0.1
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "river-0",
+     "name": "",
+     "x": 0.251,
+     "y": 0.66,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "river-1",
+     "name": "",
+     "x": 0.231,
+     "y": 0.352,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "river-2",
+     "name": "",
+     "x": 0.239,
+     "y": 0.132,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "river-3",
+     "name": "",
+     "x": 0.237,
+     "y": -0.044,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "river-4",
+     "name": "",
+     "x": 0.254,
+     "y": -0.22,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "river-5",
+     "name": "",
+     "x": 0.252,
+     "y": -0.396,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "river-6",
+     "name": "",
+     "x": 0.259,
+     "y": -0.66,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "quay-0",
+     "name": "",
+     "x": 0.202,
+     "y": 0.136,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      8,
+      0.4
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "quay-1",
+     "name": "",
+     "x": 0.202,
+     "y": 0.048,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      6,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "quay-2",
+     "name": "",
+     "x": 0.202,
+     "y": -0.048,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      8,
+      0.4
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "quay-3",
+     "name": "",
+     "x": 0.202,
+     "y": -0.145,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      10,
+      0.5
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "gate-north",
+     "name": "",
+     "x": 0.04,
+     "y": 0.228,
+     "tier": 2,
+     "kind": "gate",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      6,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "north-st",
+     "name": "",
+     "x": 0.026,
+     "y": 0.113,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      4,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "gate-south",
+     "name": "",
+     "x": -0.045,
+     "y": -0.227,
+     "tier": 2,
+     "kind": "gate",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      6,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "south-st",
+     "name": "",
+     "x": -0.045,
+     "y": -0.109,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      4,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "gate-west",
+     "name": "",
+     "x": -0.231,
+     "y": -0.001,
+     "tier": 2,
+     "kind": "gate",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      6,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "west-st",
+     "name": "",
+     "x": -0.116,
+     "y": 0.038,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      4,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "market-quay",
+     "name": "",
+     "x": 0.105,
+     "y": 0.006,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      4,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-3",
+     "name": "",
+     "x": 0.032,
+     "y": 0.141,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      5,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-4",
+     "name": "",
+     "x": -0.032,
+     "y": 0.138,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      6,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-5",
+     "name": "",
+     "x": -0.083,
+     "y": 0.104,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      6,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-6",
+     "name": "",
+     "x": -0.129,
+     "y": 0.062,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      5,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-7",
+     "name": "",
+     "x": -0.149,
+     "y": 0.0,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      5,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-8",
+     "name": "",
+     "x": -0.115,
+     "y": -0.055,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      6,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-9",
+     "name": "",
+     "x": -0.093,
+     "y": -0.116,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      5,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-10",
+     "name": "",
+     "x": -0.032,
+     "y": -0.142,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      5,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "ring-11",
+     "name": "",
+     "x": 0.03,
+     "y": -0.133,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      6,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "lane-0",
+     "name": "",
+     "x": -0.155,
+     "y": 0.081,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      5,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "lane-1",
+     "name": "",
+     "x": -0.078,
+     "y": -0.125,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      5,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "x-0",
+     "name": "",
+     "x": 0.029,
+     "y": 0.141,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      4,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "x-1",
+     "name": "",
+     "x": -0.045,
+     "y": -0.136,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      4,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "x-2",
+     "name": "",
+     "x": -0.139,
+     "y": 0.03,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      4,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "x-3",
+     "name": "",
+     "x": -0.131,
+     "y": 0.055,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      4,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "x-4",
+     "name": "",
+     "x": -0.075,
+     "y": -0.124,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      4,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "wall-0",
+     "name": "",
+     "x": 0.216,
+     "y": 0.0,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-1",
+     "name": "",
+     "x": 0.216,
+     "y": 0.09,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-2",
+     "name": "",
+     "x": 0.17,
+     "y": 0.17,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-3",
+     "name": "",
+     "x": 0.091,
+     "y": 0.22,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-5",
+     "name": "",
+     "x": -0.093,
+     "y": 0.225,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-6",
+     "name": "",
+     "x": -0.163,
+     "y": 0.163,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-7",
+     "name": "",
+     "x": -0.217,
+     "y": 0.09,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-9",
+     "name": "",
+     "x": -0.218,
+     "y": -0.09,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-10",
+     "name": "",
+     "x": -0.171,
+     "y": -0.171,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-12",
+     "name": "",
+     "x": -0.0,
+     "y": -0.238,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-13",
+     "name": "",
+     "x": 0.085,
+     "y": -0.206,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-14",
+     "name": "",
+     "x": 0.161,
+     "y": -0.161,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "wall-15",
+     "name": "",
+     "x": 0.211,
+     "y": -0.087,
+     "tier": 2,
+     "kind": "junction",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": true,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": null,
+     "from_here_time_sources": null
+    },
+    {
+     "id": "slot-quay-0-1",
+     "name": "巷·1",
+     "x": 0.18,
+     "y": 0.092,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      7,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-market-2",
+     "name": "North Mountain Road·1",
+     "x": -0.008,
+     "y": 0.061,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      5,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-market-3",
+     "name": "North Mountain Road·2",
+     "x": 0.049,
+     "y": 0.125,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      5,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-market-4",
+     "name": "North Mountain Road·3",
+     "x": 0.013,
+     "y": 0.187,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      7,
+      0.4
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-market-5",
+     "name": "South Caravan Road·1",
+     "x": -0.043,
+     "y": -0.046,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      5,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-market-6",
+     "name": "South Caravan Road·2",
+     "x": -0.023,
+     "y": -0.122,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      5,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-market-7",
+     "name": "South Caravan Road·3",
+     "x": -0.067,
+     "y": -0.181,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      8,
+      0.4
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-market-8",
+     "name": "West Ridge Path·1",
+     "x": -0.065,
+     "y": -0.002,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      5,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-market-9",
+     "name": "West Ridge Path·2",
+     "x": -0.135,
+     "y": 0.055,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      5,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-market-10",
+     "name": "West Ridge Path·3",
+     "x": -0.178,
+     "y": -0.006,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      8,
+      0.4
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-market-11",
+     "name": "巷·2",
+     "x": 0.054,
+     "y": -0.019,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      5,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-market-12",
+     "name": "巷·3",
+     "x": 0.145,
+     "y": 0.047,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      7,
+      0.4
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-ring-3-13",
+     "name": "巷·4",
+     "x": -0.07,
+     "y": 0.139,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      7,
+      0.4
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-ring-3-14",
+     "name": "巷·5",
+     "x": -0.091,
+     "y": 0.067,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      6,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-ring-3-15",
+     "name": "巷·6",
+     "x": -0.151,
+     "y": -0.039,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      7,
+      0.4
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-ring-3-16",
+     "name": "巷·7",
+     "x": -0.083,
+     "y": -0.078,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      6,
+      0.3
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "slot-ring-3-17",
+     "name": "巷·8",
+     "x": -0.093,
+     "y": -0.14,
+     "tier": 2,
+     "kind": "slot",
+     "approx": false,
+     "note": "",
+     "since": null,
+     "inside": [],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": null,
+     "from_here": [
+      5,
+      0.2
+     ],
+     "from_here_time_sources": [
+      "map"
+     ]
+    },
+    {
+     "id": "copper-cup",
+     "name": "Copper Cup Tavern",
+     "x": 0.05,
+     "y": -0.02,
+     "tier": 1,
+     "kind": "place",
+     "approx": false,
+     "note": "Two-story wayside inn and post house along the main road.",
+     "since": 1,
+     "inside": [
+      "Copper Cup Common Room"
+     ],
+     "in_wall": false,
+     "plaza": null,
+     "landmark": null,
+     "link": "floor-copper-cup",
+     "from_here": [
+      0,
+      0
+     ],
+     "from_here_time_sources": []
+    }
+   ],
+   "edges": [
+    {
+     "a": "river-0",
+     "b": "river-1",
+     "min": 6.8,
+     "mi": 0.34,
+     "label": "6.8min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "river-1",
+     "b": "river-2",
+     "min": 4.8,
+     "mi": 0.24,
+     "label": "4.8min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "river-2",
+     "b": "river-3",
+     "min": 3.9,
+     "mi": 0.195,
+     "label": "3.9min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "river-3",
+     "b": "river-4",
+     "min": 3.9,
+     "mi": 0.195,
+     "label": "3.9min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "river-4",
+     "b": "river-5",
+     "min": 3.9,
+     "mi": 0.195,
+     "label": "3.9min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "river-5",
+     "b": "river-6",
+     "min": 5.8,
+     "mi": 0.29,
+     "label": "5.8min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "quay-0",
+     "b": "quay-1",
+     "min": 1.9,
+     "mi": 0.095,
+     "label": "1.9min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "quay-1",
+     "b": "quay-2",
+     "min": 2.1,
+     "mi": 0.105,
+     "label": "2.1min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "quay-2",
+     "b": "quay-3",
+     "min": 2.1,
+     "mi": 0.105,
+     "label": "2.1min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "market",
+     "b": "north-st",
+     "min": 2.6,
+     "mi": 0.13,
+     "label": "2.6min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "north-st",
+     "b": "x-0",
+     "min": 0.6,
+     "mi": 0.03,
+     "label": "0.6min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "x-0",
+     "b": "gate-north",
+     "min": 1.9,
+     "mi": 0.095,
+     "label": "1.9min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "market",
+     "b": "south-st",
+     "min": 2.6,
+     "mi": 0.13,
+     "label": "2.6min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "south-st",
+     "b": "x-1",
+     "min": 0.6,
+     "mi": 0.03,
+     "label": "0.6min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "x-1",
+     "b": "gate-south",
+     "min": 2.0,
+     "mi": 0.1,
+     "label": "2min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "market",
+     "b": "west-st",
+     "min": 2.7,
+     "mi": 0.135,
+     "label": "2.7min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "west-st",
+     "b": "x-2",
+     "min": 0.5,
+     "mi": 0.025,
+     "label": "0.5min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "x-2",
+     "b": "gate-west",
+     "min": 2.1,
+     "mi": 0.105,
+     "label": "2.1min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "market",
+     "b": "market-quay",
+     "min": 2.3,
+     "mi": 0.115,
+     "label": "2.3min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "market-quay",
+     "b": "quay-1",
+     "min": 2.3,
+     "mi": 0.115,
+     "label": "2.3min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-3",
+     "b": "x-0",
+     "min": 0.5,
+     "mi": 0.025,
+     "label": "0.5min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "x-0",
+     "b": "ring-4",
+     "min": 1.3,
+     "mi": 0.065,
+     "label": "1.3min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-4",
+     "b": "ring-5",
+     "min": 1.3,
+     "mi": 0.065,
+     "label": "1.3min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-5",
+     "b": "ring-6",
+     "min": 1.4,
+     "mi": 0.07,
+     "label": "1.4min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-6",
+     "b": "x-3",
+     "min": 0.5,
+     "mi": 0.025,
+     "label": "0.5min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "x-3",
+     "b": "x-2",
+     "min": 0.6,
+     "mi": 0.03,
+     "label": "0.6min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "x-2",
+     "b": "ring-7",
+     "min": 0.7,
+     "mi": 0.035,
+     "label": "0.7min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-7",
+     "b": "ring-8",
+     "min": 1.4,
+     "mi": 0.07,
+     "label": "1.4min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-8",
+     "b": "ring-9",
+     "min": 1.4,
+     "mi": 0.07,
+     "label": "1.4min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-9",
+     "b": "x-4",
+     "min": 0.5,
+     "mi": 0.025,
+     "label": "0.5min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "x-4",
+     "b": "x-1",
+     "min": 0.7,
+     "mi": 0.035,
+     "label": "0.7min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "x-1",
+     "b": "ring-10",
+     "min": 0.5,
+     "mi": 0.025,
+     "label": "0.5min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "ring-10",
+     "b": "ring-11",
+     "min": 1.4,
+     "mi": 0.07,
+     "label": "1.4min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "west-st",
+     "b": "x-3",
+     "min": 0.5,
+     "mi": 0.025,
+     "label": "0.5min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "x-3",
+     "b": "lane-0",
+     "min": 0.8,
+     "mi": 0.04,
+     "label": "0.8min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "south-st",
+     "b": "x-4",
+     "min": 0.7,
+     "mi": 0.035,
+     "label": "0.7min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "x-4",
+     "b": "lane-1",
+     "min": 0.5,
+     "mi": 0.025,
+     "label": "0.5min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-quay-0-1",
+     "b": "quay-1",
+     "min": 1.1,
+     "mi": 0.055,
+     "label": "1.1min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-market-2",
+     "b": "north-st",
+     "min": 1.4,
+     "mi": 0.07,
+     "label": "1.4min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-market-3",
+     "b": "x-0",
+     "min": 0.6,
+     "mi": 0.03,
+     "label": "0.6min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-market-4",
+     "b": "gate-north",
+     "min": 1.1,
+     "mi": 0.055,
+     "label": "1.1min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-market-5",
+     "b": "south-st",
+     "min": 1.4,
+     "mi": 0.07,
+     "label": "1.4min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-market-6",
+     "b": "x-1",
+     "min": 0.6,
+     "mi": 0.03,
+     "label": "0.6min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-market-7",
+     "b": "gate-south",
+     "min": 1.1,
+     "mi": 0.055,
+     "label": "1.1min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-market-8",
+     "b": "west-st",
+     "min": 1.4,
+     "mi": 0.07,
+     "label": "1.4min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-market-9",
+     "b": "x-2",
+     "min": 0.6,
+     "mi": 0.03,
+     "label": "0.6min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-market-10",
+     "b": "gate-west",
+     "min": 1.2,
+     "mi": 0.06,
+     "label": "1.2min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-market-11",
+     "b": "market-quay",
+     "min": 1.2,
+     "mi": 0.06,
+     "label": "1.2min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-market-12",
+     "b": "quay-1",
+     "min": 1.3,
+     "mi": 0.065,
+     "label": "1.3min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-ring-3-13",
+     "b": "ring-5",
+     "min": 0.8,
+     "mi": 0.04,
+     "label": "0.8min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-ring-3-14",
+     "b": "ring-6",
+     "min": 0.8,
+     "mi": 0.04,
+     "label": "0.8min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-ring-3-15",
+     "b": "ring-8",
+     "min": 0.9,
+     "mi": 0.045,
+     "label": "0.9min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-ring-3-16",
+     "b": "ring-9",
+     "min": 0.9,
+     "mi": 0.045,
+     "label": "0.9min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "slot-ring-3-17",
+     "b": "x-4",
+     "min": 0.5,
+     "mi": 0.025,
+     "label": "0.5min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    },
+    {
+     "a": "copper-cup",
+     "b": "market",
+     "min": 1.2,
+     "mi": 0.06,
+     "label": "1.2min",
+     "mode": "ground",
+     "straight_miles": null,
+     "time_source": "map"
+    }
+   ],
+   "streets": [
+    {
+     "name": "Tawnwell Creek",
+     "style": "river",
+     "pts": [
+      [
+       0.251,
+       0.66
+      ],
+      [
+       0.231,
+       0.352
+      ],
+      [
+       0.239,
+       0.132
+      ],
+      [
+       0.237,
+       -0.044
+      ],
+      [
+       0.254,
+       -0.22
+      ],
+      [
+       0.252,
+       -0.396
+      ],
+      [
+       0.259,
+       -0.66
+      ]
+     ]
+    },
+    {
+     "name": "",
+     "style": "quay",
+     "pts": [
+      [
+       0.202,
+       0.136
+      ],
+      [
+       0.202,
+       0.048
+      ],
+      [
+       0.202,
+       -0.048
+      ],
+      [
+       0.202,
+       -0.145
+      ]
+     ]
+    },
+    {
+     "name": "North Mountain Road",
+     "style": "street",
+     "pts": [
+      [
+       0,
+       0
+      ],
+      [
+       0.026,
+       0.113
+      ],
+      [
+       0.029,
+       0.141
+      ],
+      [
+       0.04,
+       0.228
+      ]
+     ]
+    },
+    {
+     "name": "South Caravan Road",
+     "style": "street",
+     "pts": [
+      [
+       0,
+       0
+      ],
+      [
+       -0.045,
+       -0.109
+      ],
+      [
+       -0.045,
+       -0.136
+      ],
+      [
+       -0.045,
+       -0.227
+      ]
+     ]
+    },
+    {
+     "name": "West Ridge Path",
+     "style": "street",
+     "pts": [
+      [
+       0,
+       0
+      ],
+      [
+       -0.116,
+       0.038
+      ],
+      [
+       -0.139,
+       0.03
+      ],
+      [
+       -0.231,
+       -0.001
+      ]
+     ]
+    },
+    {
+     "name": "",
+     "style": "street",
+     "pts": [
+      [
+       0,
+       0
+      ],
+      [
+       0.105,
+       0.006
+      ],
+      [
+       0.202,
+       0.048
+      ]
+     ]
+    },
+    {
+     "name": "",
+     "style": "lane",
+     "pts": [
+      [
+       0.032,
+       0.141
+      ],
+      [
+       0.029,
+       0.141
+      ],
+      [
+       -0.032,
+       0.138
+      ],
+      [
+       -0.083,
+       0.104
+      ],
+      [
+       -0.129,
+       0.062
+      ],
+      [
+       -0.131,
+       0.055
+      ],
+      [
+       -0.139,
+       0.03
+      ],
+      [
+       -0.149,
+       0.0
+      ],
+      [
+       -0.115,
+       -0.055
+      ],
+      [
+       -0.093,
+       -0.116
+      ],
+      [
+       -0.075,
+       -0.124
+      ],
+      [
+       -0.045,
+       -0.136
+      ],
+      [
+       -0.032,
+       -0.142
+      ],
+      [
+       0.03,
+       -0.133
+      ]
+     ]
+    },
+    {
+     "name": "",
+     "style": "lane",
+     "pts": [
+      [
+       -0.116,
+       0.038
+      ],
+      [
+       -0.131,
+       0.055
+      ],
+      [
+       -0.155,
+       0.081
+      ]
+     ]
+    },
+    {
+     "name": "",
+     "style": "lane",
+     "pts": [
+      [
+       -0.045,
+       -0.109
+      ],
+      [
+       -0.075,
+       -0.124
+      ],
+      [
+       -0.078,
+       -0.125
+      ]
+     ]
+    }
+   ],
+   "areas": [],
+   "wall": [
+    [
+     -0.231,
+     -0.001
+    ],
+    [
+     -0.287,
+     -0.13
+    ],
+    [
+     -0.24,
+     -0.211
+    ],
+    [
+     -0.211,
+     -0.24
+    ],
+    [
+     -0.045,
+     -0.227
+    ],
+    [
+     -0.0,
+     -0.318
+    ],
+    [
+     0.04,
+     -0.307
+    ],
+    [
+     0.125,
+     -0.275
+    ],
+    [
+     0.201,
+     -0.23
+    ],
+    [
+     0.23,
+     -0.201
+    ],
+    [
+     0.28,
+     -0.127
+    ],
+    [
+     0.291,
+     -0.087
+    ],
+    [
+     0.296,
+     0.0
+    ],
+    [
+     0.296,
+     0.09
+    ],
+    [
+     0.285,
+     0.13
+    ],
+    [
+     0.239,
+     0.21
+    ],
+    [
+     0.21,
+     0.239
+    ],
+    [
+     0.131,
+     0.289
+    ],
+    [
+     0.04,
+     0.228
+    ],
+    [
+     -0.093,
+     0.305
+    ],
+    [
+     -0.133,
+     0.294
+    ],
+    [
+     -0.203,
+     0.232
+    ],
+    [
+     -0.232,
+     0.203
+    ],
+    [
+     -0.286,
+     0.13
+    ],
+    [
+     -0.297,
+     0.09
+    ]
+   ]
+  }
+ },
+ "region": {
+  "title": "Tawnwell Valley",
+  "image": null,
+  "art": "procedural",
+  "size": [
+   900,
+   620
+  ],
+  "px_per_mile": 12.0,
+  "source": "Tawnwell starter region (procedural parchment map).",
+  "here": "tawnwell",
+  "focus": "tawnwell",
+  "pins": [
+   {
+    "id": "tawnwell",
+    "name": "Tawnwell",
+    "at": [
+     450,
+     320
+    ],
+    "approx": false,
+    "note": "Frontier trade settlement in the foothills.",
+    "layer": "tawnwell",
+    "target": null,
+    "tier": 1,
+    "min_zoom": -4,
+    "inside": [
+     "Copper Cup Common Room"
+    ],
+    "details": []
+   },
+   {
+    "id": "hidden-lair",
+    "name": "Hidden Mountain Lair",
+    "at": [
+     610,
+     210
+    ],
+    "approx": true,
+    "note": "Dry limestone cavern linked to the Copper Cup cellar.",
+    "layer": null,
+    "target": null,
+    "tier": 1,
+    "min_zoom": -4,
+    "inside": [],
+    "details": []
+   }
+  ],
+  "routes": [
+   {
+    "id": "tawnwell-lair-trail",
+    "name": "Foothills Gorge Track",
+    "kind": "pack",
+    "points": [
+     [
+      450,
+      320
+     ],
+     [
+      530,
+      265
+     ],
+     [
+      610,
+      210
+     ]
+    ],
+    "distance_miles": 16,
+    "note": "Overland footpath through dry limestone gullies.",
+    "label_at": [
+     530.0,
+     265.0
+    ]
+   }
+  ],
+  "route_views": [
+   {
+    "id": "tawnwell-roads",
+    "label": "Overview of local roads",
+    "all": true
+   }
+  ],
+  "rivers": [
+   {
+    "id": "tawnwell-creek",
+    "name": "Tawnwell Creek",
+    "kind": "perennial",
+    "points": [
+     [
+      520,
+      60
+     ],
+     [
+      500,
+      190
+     ],
+     [
+      478,
+      315
+     ],
+     [
+      465,
+      440
+     ],
+     [
+      450,
+      580
+     ]
+    ]
+   }
+  ]
+ }
+}
