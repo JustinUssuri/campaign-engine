@@ -146,42 +146,51 @@ from .config import pov_id, pov_name
 
 
 def pc_line(state):
+    from .config import is_en
+    en = is_en()
     pid = pov_id(state)
     pname = pov_name(state)
     p = state['characters'][pid]
     r = p.get('resources') or {}
     sh = p.get('shapechange') or {}
     slots = '/'.join(f"{s['current']}" for s in (r.get('spell_slots') or {}).values())
-    hd = '、'.join(f"{k} {v['total'] - v['expended']}/{v['total']}" for k, v in (p.get('hit_dice') or {}).items())
-    form = f"{p.get('current_form') or '本貌'}" + (
-        ('（变形不限时）' if sh.get('lasting') else f"（变形到 {M.hhmm(state, sh['expires_at_elapsed'])}）")
+    sep = ', ' if en else '、'
+    hd = sep.join(f"{k} {v['total'] - v['expended']}/{v['total']}" for k, v in (p.get('hit_dice') or {}).items())
+    form = f"{p.get('current_form') or ('base' if en else '本貌')}" + (
+        ((' (lasting)' if en else '（变形不限时）') if sh.get('lasting')
+         else (f" (until {M.hhmm(state, sh['expires_at_elapsed'])})" if en else f"（变形到 {M.hhmm(state, sh['expires_at_elapsed'])}）"))
         if sh.get('active') else '')
     from .dragon_growth import status as growth_status
     growth = growth_status(state)
     if growth:
-        form += '｜' + growth
+        form += (' | ' if en else '｜') + growth
     last = (p.get('last_long_rest') or {}).get('completed_at_elapsed')
-    parts = [f"【{pname}】{form}", f"HP {p['hp_current']}/{p['hp_max']}"]
+    parts = [f"[{pname}] {form}" if en else f"【{pname}】{form}", f"HP {p['hp_current']}/{p['hp_max']}"]
     if hd:
-        parts.append(f"生命骰 {hd}")
+        parts.append(f"Hit Dice {hd}" if en else f"生命骰 {hd}")
     if slots:
-        parts.append(f"法术位 {slots}")
+        parts.append(f"Slots {slots}" if en else f"法术位 {slots}")
     if 'sorcery_points' in r:
-        parts.append(f"术法点 {r['sorcery_points']['current']}/{r['sorcery_points']['max']}")
+        parts.append(f"Sorcery Points {r['sorcery_points']['current']}/{r['sorcery_points']['max']}" if en
+                     else f"术法点 {r['sorcery_points']['current']}/{r['sorcery_points']['max']}")
     if 'innate_sorcery' in r:
-        parts.append(f"天生术法 {r['innate_sorcery']['current']}")
+        parts.append(f"Innate Sorcery {r['innate_sorcery']['current']}" if en
+                     else f"天生术法 {r['innate_sorcery']['current']}")
     if 'acid_breath_available' in r:
-        parts.append(f"吐息{'可用' if r.get('acid_breath_available') else '已用'}")
+        parts.append(('Acid Breath ' + ('available' if r.get('acid_breath_available') else 'spent')) if en
+                     else f"吐息{'可用' if r.get('acid_breath_available') else '已用'}")
     if 'sorcerous_restoration_available' in r:
-        parts.append(f"术法回复{'可用' if r.get('sorcerous_restoration_available') else '已用'}")
-    parts.append(f"上次长休结束 {clock_at(state, last)}")
+        parts.append(('Sorcerous Restoration ' + ('available' if r.get('sorcerous_restoration_available') else 'spent')) if en
+                     else f"术法回复{'可用' if r.get('sorcerous_restoration_available') else '已用'}")
+    parts.append(f"Last Long Rest {clock_at(state, last)}" if en else f"上次长休结束 {clock_at(state, last)}")
     if ex := p.get('exhaustion'):
-        parts.append(f"力竭 {ex} 级")
+        parts.append(f"Exhaustion {ex}" if en else f"力竭 {ex} 级")
     nu = p.get('nutrition')
     if isinstance(nu, dict):
-        diet = f"今日饮食 {nu.get('eaten_lb', 0):g}/{nu.get('need_lb', 0):g} 磅"
+        diet = (f"Food today {nu.get('eaten_lb', 0):g}/{nu.get('need_lb', 0):g} lb" if en
+                else f"今日饮食 {nu.get('eaten_lb', 0):g}/{nu.get('need_lb', 0):g} 磅")
         if nu.get('hunger_days'):
-            diet += f"（连续未吃 {nu['hunger_days']}/5 天）"
+            diet += f" (unfed {nu['hunger_days']}/5 days)" if en else f"（连续未吃 {nu['hunger_days']}/5 天）"
         parts.append(diet)
     if I.kit_line(state):
         parts.append(I.kit_line(state))
@@ -189,14 +198,16 @@ def pc_line(state):
         parts.append(I.worn_line(state))
     if I.in_hand(state):
         parts.append(I.hand_line(state))
-    return '｜'.join(parts)
+    return (' | ' if en else '｜').join(parts)
 
 
 def clock_at(state, m):
+    from .config import is_en
+    en = is_en()
     if m is None:
-        return '未记录'
+        return 'unrecorded' if en else '未记录'
     day, rem = split_clock(state, m)
-    return f'第{day}天 {rem // 60:02d}:{rem % 60:02d}'
+    return (f'day {day} ' if en else f'第{day}天 ') + f'{rem // 60:02d}:{rem % 60:02d}'
 
 
 def item_rows(state, name, ents):

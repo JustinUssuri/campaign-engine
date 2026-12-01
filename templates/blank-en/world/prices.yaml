@@ -1,0 +1,10 @@
+goods:
+  longsword: {name: Longsword, unit: ea, kind: weapon, lb: 3, cp: 1500, cat: Weapons, src: SRD5.2.1}
+  shortbow: {name: Shortbow, unit: ea, kind: weapon, lb: 2, cp: 2500, cat: Weapons, src: SRD5.2.1}
+  arrows: {name: Arrows, unit: ea, kind: ammo, lb: 0.05, cp: 5, cat: Ammo, src: SRD5.2.1}
+  rations: {name: Rations, unit: day, kind: food, lb: 2, cp: 50, cat: Food, src: SRD5.2.1}
+  torch: {name: Torch, unit: ea, kind: misc, lb: 1, cp: 1, cat: Gear, src: SRD5.2.1}
+  bed-inn: {name: Inn Room (1 night), unit: night, kind: service, lb: 0, cp: 50, cat: Lodging, src: SRD5.2.1}
+  ale: {name: Ale (mug), unit: mug, kind: food, lb: 0, cp: 4, cat: Food, src: SRD5.2.1}
+  misc: {name: Miscellaneous Item, unit: ea, kind: misc, lb: 1, cp: 10, cat: Misc, src: General}
+places: {}

@@ -1,0 +1,131 @@
+schema_version: 8
+clock_anchor_minutes_of_day: 1080
+last_applied_event: E0001
+session:
+  id: session-001
+  status: active
+  log_dir: sessions/log
+  resume_point: "E0001: 1501 DR Flamerule 1 evening, Copper Cup Common Room — Raymond and Mira have just arrived."
+scene:
+  active_pov: pc-001
+  location_id: loc-copper-cup-common-room
+  location_description: Copper Cup Common Room
+  present_entity_ids:
+  - pc-001
+  - npc-hubert
+  - npc-raymond
+  - npc-mira-001
+  in_world_time:
+    campaign_day: 1
+    time_of_day: evening
+    elapsed_minutes_from_opening: 0
+    calendar_date: "1501 DR Flamerule 1 (Summer)"
+  off_scene_npcs: {}
+characters:
+  pc-001:
+    sheet: characters/player.md
+    xp: 2700
+    xp_next_level: 6500
+    current_form: elf
+    hp_current: 151
+    hp_max: 151
+    temporary_hp: 0
+    hit_dice:
+      dragon:
+        die: d10
+        total: 14
+        expended: 0
+      sorcerer:
+        die: d6
+        total: 4
+        expended: 0
+    conditions: []
+    concentration: null
+    in_lair: false
+    last_long_rest:
+      event_id: E0001
+      started_at_elapsed: 0
+      completed_at_elapsed: 0
+      next_long_rest_earliest_elapsed: 960
+    resources:
+      acid_breath_available: true
+      spell_slots:
+        level_1:
+          current: 4
+          max: 4
+          created: 0
+        level_2:
+          current: 3
+          max: 3
+          created: 0
+      sorcery_points:
+        current: 4
+        max: 4
+      innate_sorcery:
+        current: 2
+        max: 2
+        active: false
+    shapechange:
+      active: true
+      form: elf
+      cast_at_elapsed: 0
+      expires_at_elapsed: 60
+      last_renewal_event: E0001
+      policy: "HR-001: Early adult shapechange, 1 hour"
+      kind: humanoid
+    assets:
+      lair:
+        location_id: loc-thalia-hidden-lair
+        hoard: Hidden mountain cavern lair and underground minecart tunnel
+ledger:
+  accounts:
+    pc-cash:
+      owner: pc-001
+      coins: {gp: 25, sp: 10, cp: 0}
+      default: true
+  debts: []
+  receivables: []
+items:
+  item-arcane-focus-wand-001:
+    type: arcane-focus-wand
+    name: Arcane Focus Wand
+    owner: pc-001
+    in: pc-001
+    how: 带着
+    qty: 1
+    since: E0001
+  item-chromatic-orb-diamond-001:
+    type: misc
+    name: Diamond (Chromatic Orb component)
+    owner: pc-001
+    in: pc-001
+    how: 带着
+    qty: 1
+    since: E0001
+    note: Worth at least 50 gp; not consumed by casting
+  item-greybridge-knight-book-001:
+    type: book
+    name: The Knight of Greybridge
+    owner: npc-raymond
+    in: npc-raymond
+    how: 拿着
+    qty: 1
+    since: E0001
+    note: An old storybook wrapped in linen in Raymond's hands, inscribed on the flyleaf with frayed spine stitching
+quests: []
+quests_resolved: []
+combat: {}
+pending_action: null
+handoff: null
+schedule: {}
+npc_status:
+  npc-hubert:
+    home: Copper Cup Tavern
+    work: Copper Cup Steward
+  npc-raymond:
+    home: On the road (returning to Tawnwell to rest)
+    work: Traveling Sellsword
+  npc-mira-001:
+    home: Staying briefly in Tawnwell
+    work: Traveling Bookbinder
+

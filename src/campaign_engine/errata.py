@@ -41,7 +41,7 @@ def by_event():
 
 def clean(text):
     """勘误、更正贴进旧句子：去掉断句符（不改变切句），“NPC判断（”换成半角括号（免得被认成说话人），去头尾空白。"""
-    return STOPS.sub('，', str(text or '')).replace('NPC判断（', 'NPC判断(').strip('， ')
+    return STOPS.sub('，', str(text or '')).replace('NPC判断（', 'NPC判断(').replace('NPC judgment (', 'NPC judgment[').strip('， ')
 
 
 def short(text, n):
@@ -187,7 +187,7 @@ def check(events_by_id, items, by, before=None):
             raise SystemExit(f'勘误第 {i} 条：没有 {eid} 这个事件')
         if before and evno(eid) >= evno(before):
             raise SystemExit(f'勘误第 {i} 条：{eid} 不是以前的事件（本回合的写错了直接改正文）')
-        if 'NPC判断（' in fix:
+        if 'NPC判断（' in fix or 'NPC judgment (' in fix:
             raise SystemExit(f'勘误第 {i} 条：改 里别写“NPC判断（”（贴进旧句子会被当成说话人）')
         fields = [x['字段']] if x.get('字段') else [f for f in FIELDS if quote in (e.get(f) or '')]
         if not fields or any(f not in FIELDS for f in fields):

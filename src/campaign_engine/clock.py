@@ -88,9 +88,15 @@ def calendar_parts(day):
         doy -= n
 
 
+SEASON_EN = {'冬': 'Winter', '春': 'Spring', '夏': 'Summer', '秋': 'Autumn'}
+
+
 def calendar_date(campaign_day):
+    from .config import is_en
     year, month, day, length = calendar_parts(campaign_day)
     name = month if length == 1 else f'{month} {day}'
+    if is_en():
+        return f'{year} DR {name} ({SEASON_EN[SEASON[month]]})'
     return f'{year} DR {name}（{SEASON[month]}）'
 
 
@@ -123,7 +129,11 @@ def rain_season(day):
 
 def date_label(t):
     """场面行、开场显示的日期：存档的 calendar_date 后面加雨季/旱季（照日子现算，不进存档）。"""
+    from .config import is_en
     cd, rs = t.get('calendar_date') or '', rain_season(t.get('campaign_day'))
+    if is_en():
+        rs_en = {'雨季': 'Wet Season', '旱季': 'Dry Season'}.get(rs, rs)
+        return f'{cd} · {rs_en}' if cd and rs_en else cd
     return f'{cd}·{rs}' if cd and rs else cd
 
 

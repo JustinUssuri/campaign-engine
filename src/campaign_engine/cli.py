@@ -87,23 +87,33 @@ def session_start(state):
     """会话开始、恢复、上下文压缩后（SessionStart 钩子）：只清本会话的临时目录（recall 记录作废：压缩后上下文里已经没有
     那些输出），记下上下文从哪个事件开始（在它之前的事主持眼前没有：供给的【上次】、提交时的回头核对按这个算），
     输出存档检查和一屏开场（≤2.3k 字；全量用 context）。本会话未提交的回合保留，开场会提示。"""
+    from .config import is_en
+    en = is_en()
     SS.clear_own()
     SS.mark_context_start(state['last_applied_event'])
     try:
         checked = validate(state)
     except SystemExit as error:
-        return f'存档 FAIL（先修存档，不开始游戏）：{error}'
-    head = [f"存档 PASS {checked['event']}"]
+        return f'State FAIL (fix before playing): {error}' if en else f'存档 FAIL（先修存档，不开始游戏）：{error}'
+    head = [f"PASS {checked['event']}" if en else f"存档 PASS {checked['event']}"]
     stale = SS.stale_agents()
     if stale:
         when = lambda t: datetime.fromtimestamp(t).strftime('%m-%d %H:%M')  # noqa: E731
-        head.append(f"【先换会话】这个 Claude Code 进程 {when(SS.claude_started())} 起一直开着，之后改过子代理说明（"
-                    + '、'.join(f'{p.stem} {when(p.stat().st_mtime)}' for p in stale)
-                    + '）；/clear 只换对话、不重读，子代理还照旧说明跑：请玩家在网页上新建会话再玩（不是 /clear），这里不开始游戏')
+        if en:
+            head.append(f"[Start a fresh session] This host process started at {when(SS.claude_started())}, and subagent docs changed since then ("
+                        + ', '.join(f'{p.stem} {when(p.stat().st_mtime)}' for p in stale)
+                        + '); open a new session instead of /clear before playing.')
+        else:
+            head.append(f"【先换会话】这个 Claude Code 进程 {when(SS.claude_started())} 起一直开着，之后改过子代理说明（"
+                        + '、'.join(f'{p.stem} {when(p.stat().st_mtime)}' for p in stale)
+                        + '）；/clear 只换对话、不重读，子代理还照旧说明跑：请玩家在网页上新建会话再玩（不是 /clear），这里不开始游戏')
     t = T.load_turn(state, required=False)
     if t:
-        head.append(f"有未提交的回合（{t.get('outline') or (t['text'].get('player') or '')[:30]}，{len(t['ops'])} 个动作）："
-                    'turn show 看，接着做或 turn abort')
+        if en:
+            head.append(f"Uncommitted turn draft ({t.get('outline') or (t['text'].get('player') or '')[:30]}, {len(t['ops'])} ops): run `campaign turn show` to resume or `campaign turn abort`.")
+        else:
+            head.append(f"有未提交的回合（{t.get('outline') or (t['text'].get('player') or '')[:30]}，{len(t['ops'])} 个动作）："
+                        'turn show 看，接着做或 turn abort')
     return '\n'.join([*head, opening(state, checked)])
 
 
@@ -130,18 +140,26 @@ def recent_line(state):
 
 def opening(state, checked):
     """开场一屏：接续点、场面、交接、校验警告与近期事件标题。"""
+    from .config import is_en
     from .scene import summary
 
+    en = is_en()
     rp = state['session'].get('resume_point') or ''
-    out = [f'接续：{rp}'] if rp.startswith(state['last_applied_event']) else []
+    out = [(f'Resume: {rp}' if en else f'接续：{rp}')] if rp.startswith(state['last_applied_event']) else []
     out.append(summary(state))
     todo = (state.get('handoff') or {}).get('下个游戏回合要做') or []
     if todo:  # 维护留给游戏的事（更正等）：下一个游戏回合一起做，做完删掉这一项（handoff 本身是必有的键，留着）
-        out.append('【交接·下个游戏回合要做】' + '；'.join(str(x) for x in todo)[:400] + '（做完 turn do unset /handoff/下个游戏回合要做）')
+        if en:
+            out.append('[Handoff] ' + '; '.join(str(x) for x in todo)[:400] + ' (when done: turn do unset /handoff/下个游戏回合要做)')
+        else:
+            out.append('【交接·下个游戏回合要做】' + '；'.join(str(x) for x in todo)[:400] + '（做完 turn do unset /handoff/下个游戏回合要做）')
     warns = checked.get('warnings') or []
     if warns:
-        out.append(f'【警告 {len(warns)}】' + '；'.join(w[:130] for w in warns[:2]))
-    out.append('【最近】' + recent_line(state))
+        if en:
+            out.append(f'[Warnings {len(warns)}] ' + '; '.join(w[:130] for w in warns[:2]))
+        else:
+            out.append(f'【警告 {len(warns)}】' + '；'.join(w[:130] for w in warns[:2]))
+    out.append(('Recent: ' if en else '【最近】') + recent_line(state))
     return '\n'.join(out)[:2300]
 
 
@@ -726,18 +744,33 @@ def main(argv=None, *, before_run=None):
     ad = sub.add_parser('admin')
     ad.add_argument('action', choices=['set', 'unset', 'replace'])
     ad.add_argument('args', nargs='+')
-    ini = sub.add_parser('init', help='在目标目录初始化新战役存档与宿主配置')
+    ini = sub.add_parser('init', help='Initialize a new campaign directory and host configs')
     ini.add_argument('dir', nargs='?', default='.')
     ini.add_argument('--template', choices=['copper-cup', 'blank'], default='copper-cup')
-    ini.add_argument('--name', help='战役名称（blank 模板用）')
-    ini.add_argument('--protagonist', help='主角姓名（blank 模板用）')
+    ini.add_argument('--lang', choices=['en', 'zh'], default='en')
+    ini.add_argument('--name', help='Campaign title (used with blank template)')
+    ini.add_argument('--protagonist', help='Protagonist name (used with blank template)')
     ini.add_argument('--force', action='store_true')
+    doc = sub.add_parser('doctor', help='Check Python, global PATH, host hooks, and campaign state')
+    doc.add_argument('--json', action='store_true')
+    srv = sub.add_parser('serve', help='Start local companion web UI (gallery, novel, atlas, battlemap)')
+    srv.add_argument('--host', default='127.0.0.1')
+    srv.add_argument('--port', type=int, default=8765)
+    srv.add_argument('--no-open', action='store_true', help='Do not open a browser automatically')
     a = p.parse_args(argv)
     if a.command == 'init':
         from . import init_cmd
         out = init_cmd.run(a)
         print(out)
         return out
+    if a.command == 'doctor':
+        from . import doctor
+        out = doctor.run(a)
+        print(out)
+        return out
+    if a.command == 'serve':
+        from . import serve
+        return serve.run(a)
     if before_run is not None:
         before_run(a)
     if writes(a):  # 写命令整条在写锁里：锁里读最新的存档、改、写完就放；别的写命令等它（几秒以内），游戏和维护互不阻塞
@@ -1133,6 +1166,19 @@ def turn_cmd(state, a):
     elif a.narration is None and (data := stdin_text()).strip():  # turn commit <<'EOF' 载荷 EOF：一次调用就是一回合
         T.apply_payload(state, data)
     r = T.commit(state, a.narration)
+    from .config import is_en
+    en = is_en()
+    if en:
+        w = '; '.join(dict.fromkeys(r['warnings'] + r['notes'])) or 'none'
+        due = '; '.join(r['due']) or 'none'
+        return (f"Changes: {r['changes']}\n" if r['changes'] else '') + \
+            ''.join(x + '\n' for x in r['backstage']) + ((r['along'] + '\n') if r.get('along') else '') + \
+            f"OK {r['event']} {r['clock']} ({r['calendar_date']}) | Warnings: {w} | Due: {due} | git {r['git']}" + \
+            (('\n' + r['background']) if r.get('background') else '') + \
+            (('\n[Player Reply] Deliver verbatim:\n' + r['player_reply']) if r.get('player_reply') else '') + \
+            (('\nContinuation note attached; deliver saved text verbatim:\n' + r['player_notice']) if r.get('player_notice') and not r.get('player_reply') else '') + \
+            (('\nMechanics block appended (keep at end of player reply):\n```\n'
+              + '\n'.join(r['mech']) + '\n```') if r.get('mech') and not r.get('player_reply') else '')
     w = '；'.join(dict.fromkeys(r['warnings'] + r['notes'])) or '无'  # notes 里已含存档警告，去重
     due = '；'.join(r['due']) or '无'
     return (f"变化：{r['changes']}\n" if r['changes'] else '') + \

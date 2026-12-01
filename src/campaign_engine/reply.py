@@ -20,7 +20,11 @@ def snapshot(state):
 
 
 def heading(scene):
-    return f"{scene['date']} · {scene['clock']} · {scene['weather']}"
+    from .config import is_en
+    w = scene['weather']
+    if is_en():
+        w = weather.WEATHER_EN.get(w, w)
+    return f"{scene['date']} · {scene['clock']} · {w}"
 
 
 def body_only(text):

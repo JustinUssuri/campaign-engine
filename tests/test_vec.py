@@ -34,7 +34,7 @@ def test_vec_semantic_search_and_permission_gates(tmp_path, monkeypatch):
 
     target = tmp_path / 'camp'
     from campaign_engine.cli import main
-    main(['init', str(target), '--template', 'copper-cup'])
+    main(['init', str(target), '--template', 'copper-cup', '--lang', 'zh'])
     # copper-cup 示例使用复数键且部分实体为字符串而非列表，规范成引擎格式以便 facts 校验
     ents_p = target / 'sessions' / 'entities.yaml'
     import yaml as _yaml

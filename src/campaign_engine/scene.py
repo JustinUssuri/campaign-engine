@@ -10,6 +10,7 @@ from . import contact
 def summary(state, ents=None):
     """开场与逐回合共用的当前场面。名单只覆盖已登记实体。"""
     from . import items, weather
+    from .config import is_en
 
     ents = entities() if ents is None else ents
     scene = state['scene']
@@ -23,18 +24,23 @@ def summary(state, ents=None):
     present = [name(nid) for nid in scene.get('present_entity_ids') or [] if nid != pid]
     date = date_label(scene['in_world_time'])
     if weather.enabled(state):
-        date = '·'.join(filter(None, (date, weather.observe(state))))
+        sep = ' · ' if is_en() else '·'
+        date = sep.join(filter(None, (date, weather.observe(state))))
     led = items.led_line(state)
     time = clock(state)
     if date:
-        time += f'（{date}）'
+        time += f' ({date})' if is_en() else f'（{date}）'
     form = f" {pc.get('current_form')}" if pc.get('current_form') else ''
     status_bits = [f"HP {pc.get('hp_current')}/{pc.get('hp_max')}"]
     if ex := pc.get('exhaustion'):
-        status_bits.append(f'力竭 {ex} 级')
+        status_bits.append(f'Exhaustion {ex}' if is_en() else f'力竭 {ex} 级')
     nu = pc.get('nutrition')
     if isinstance(nu, dict) and nu.get('hunger_days'):
-        status_bits.append(f'连续未进食 {nu["hunger_days"]}/5 天')
+        status_bits.append(f'Unfed {nu["hunger_days"]}/5 days' if is_en() else f'连续未进食 {nu["hunger_days"]}/5 天')
+    if is_en():
+        return (f"[Scene] {time} {place} | Present: {', '.join(present) or 'none registered'}"
+                + (f' | Leading: {led}' if led else '')
+                + f" | {pov_name(state, ents)}{form}, {', '.join(status_bits)}")
     return (f"【场面】{time} {place}｜在场登记：{'、'.join(present) or '无其他已登记人物'}"
             + (f'｜带着：{led}' if led else '')
             + f"｜{pov_name(state, ents)}{form}，{'，'.join(status_bits)}")

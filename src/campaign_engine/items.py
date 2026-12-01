@@ -1078,12 +1078,16 @@ def kit_where(state):
 
 
 def kit_line(state):
+    from .config import is_en
     its = items(state)
     k = kit_id(state)
     if not k:
-        return '随身包：无'
+        return 'Kit: none' if is_en() else '随身包：无'
     inside = [label(v) for v in its.values() if v.get('in') == k]
     cash = (state.get('ledger') or {}).get('accounts', {}).get('pc-cash', {}).get('coins')
+    if is_en():
+        tag = ' · absorbed' if is_absorbed(state, k) else ''
+        return f'Kit ({kit_where(state)}{tag}): ' + ', '.join(inside) + (f'; cash {ledger.fmt(cash)}' if cash else '')
     tag = '·已吸收' if is_absorbed(state, k) else ''
     return f'随身包（{kit_where(state)}{tag}）：' + '、'.join(inside) + (f'；现钱 {ledger.fmt(cash)}' if cash else '')
 
@@ -1129,21 +1133,33 @@ def worn(state, who=None):
 
 
 def worn_line(state):
+    from .config import is_en
     its = items(state)
     rows = [label(its[i]) for i in worn(state)]
-    return ('穿着：' + '、'.join(rows)) if rows else ''
+    if not rows:
+        return ''
+    return ('Worn: ' + ', '.join(rows)) if is_en() else ('穿着：' + '、'.join(rows))
 
 
 def hand_line(state, ents=None):
+    from .config import is_en
     ents = ents or entities()
     pid = pov_id(state)
-    who = lambda o: '自有的' if o == pid else '未登记的' if o is None else ((ents.get(o) or {}).get('names') or [o])[0] + '的'
+    if is_en():
+        who = lambda o: 'own' if o == pid else 'unregistered' if o is None else ((ents.get(o) or {}).get('names') or [o])[0]
+    else:
+        who = lambda o: '自有的' if o == pid else '未登记的' if o is None else ((ents.get(o) or {}).get('names') or [o])[0] + '的'
     rows = []
     for iid in in_hand(state):
         it = items(state)[iid]
         n = f" {it['qty']:g}{unit_of(it)}" if isinstance(it.get('qty'), (int, float)) else ''
-        rows.append(f"{label(it)}{n}（{'、'.join(who(o) for o in owners(it))}）")
-    return ('手里：' + '、'.join(rows)) if rows else ''
+        if is_en():
+            rows.append(f"{label(it)}{n} ({', '.join(who(o) for o in owners(it))})")
+        else:
+            rows.append(f"{label(it)}{n}（{'、'.join(who(o) for o in owners(it))}）")
+    if not rows:
+        return ''
+    return ('In hand: ' + ', '.join(rows)) if is_en() else ('手里：' + '、'.join(rows))
 
 
 def hold(state, op, ctx):

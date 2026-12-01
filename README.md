@@ -1,47 +1,70 @@
 # campaign-engine
 
-Deterministic state, timeline, economy, combat, knowledge-boundary, and two-phase turn engine for long-form AI-hosted D&D 5e (2024 / SRD 5.2.1) campaigns.
+**Stop letting LLMs hallucinate your D&D inventory, break calendar continuity, or leak NPC secrets.**
 
-## Features
+`campaign-engine` is a deterministic state, timeline, economy, grid-combat, knowledge-boundary, and two-phase turn engine for long-form AI-hosted **D&D 5e (2024 / SRD 5.2.1)** campaigns—designed so you play directly inside **Claude Code**, **Codex**, or **Antigravity** using your existing subscription (zero extra API markup).
 
-- **Two-phase atomic turn commit (`turn do` -> `turn commit`)** with JSON Schema + invariant validation, JSONL event log (`sessions/log/`), and errata ledger.
-- **Knowledge & relationship tracking**: first-class facts, secrets, audience awareness (`NPC判断（名字）：`), moods, and relationship logs.
-- **Economy, inventory & time**: Harptos calendar clock, multi-day scheduling, price catalog (`world/prices.yaml`), encumbrance/flight limits, billing cycles, and dice logs (`sessions/rolls.jsonl` / `gm/rolls.jsonl`).
-- **Combat & SRD 5.2.1**: bundled CC-BY-4.0 SRD 5.2.1 rules (`campaign rule ...`), grid combat, AoE/concentration/opportunity attacks, and short/long rest resolution.
-- **POV-aware architecture (`campaign.yaml` + `scene.active_pov`)**: protagonist identity and optional campaign mechanics are configured outside the engine.
-- **Host integration**: ready-to-use hooks for Claude Code (`.claude/settings.json`), Antigravity (`.agents/hooks.json`), and manual CLI workflows (`AGENTS.md`), plus web gallery/novel/atlas templates.
+## Why `campaign-engine`?
+
+- **Two-phase atomic turn commit (`turn do` -> `turn commit`)**: JSON Schema + invariant checks validate gold, inventory, encumbrance, rests, spell slots, and Harptos calendar progression before committing to an append-only JSONL log (`sessions/log/`) and errata ledger.
+- **First-class knowledge boundaries**: Tracks `facts`, `secrets`, moods, relationship logs, and per-turn audience awareness (`NPC judgment (Name):` vs `~Name`) so off-scene NPCs never magically know secrets.
+- **Tactical grid combat & `.dd2vtt` battlemaps**: Bundled CC-BY-4.0 SRD 5.2.1 rules (`campaign rule <entry>`), procedural `.dd2vtt` maps with walls/portals/line of sight, and two-layer tokens.
+- **Built-in local companion UI (`campaign serve`)**: Gallery, novel chapter viewer, Leaflet region atlas, and interactive battlemap—served straight from the campaign directory with zero external web server setup.
+- **Bilingual starter support (`--lang en|zh`)**: English (`copper-cup`, `blank`) and Chinese starter templates out of the box.
 
 ## Quick Start
 
-Install into your Python 3.12 environment (`uv` or `pip`):
+### Option A: Let your AI Agent set it up (Claude Code / Codex / Antigravity)
+Paste this into your agent:
+
+> Read `https://raw.githubusercontent.com/JustinUssuri/campaign-engine/main/SETUP.md` and set up a playable Copper Cup starter campaign in `~/dnd-copper-cup`, verify with `campaign doctor`, and show me the opening scene.
+
+### Option B: Manual setup (3 commands)
+
+Requires Python `>= 3.12` and [`uv`](https://docs.astral.sh/uv/getting-started/installation/).
 
 ```bash
-uv pip install -e .
+# 1. Install globally so agent hooks can call `campaign` and `campaign-hook` from any directory
+uv tool install git+https://github.com/JustinUssuri/campaign-engine.git
+
+# 2. Initialize the playable Copper Cup Day-1 starter (or use --template blank)
+campaign init ~/dnd-copper-cup --template copper-cup --lang en
+cd ~/dnd-copper-cup
+campaign doctor
+
+# 3. Start your agent INSIDE ~/dnd-copper-cup and say: "Start the game."
 ```
 
-Create a new campaign using either the playable **Copper Cup** Day-1 starter (`copper-cup`) or a minimal **blank** starter (`blank`):
+To open the local companion web UI (gallery, novel log, region atlas, and battlemap):
 
 ```bash
-campaign init ~/my-campaign --template copper-cup
-cd ~/my-campaign
-campaign validate
-campaign session-start
+campaign serve
 ```
 
-Or initialize a fresh custom campaign:
+> [!IMPORTANT]
+> Always launch Claude Code, Codex, or Antigravity **from inside your initialized campaign folder** (`cd ~/dnd-copper-cup`) so `AGENTS.md`, `.claude/settings.json` (including `"Bash(campaign *)"` permission allowlists), and `.agents/hooks.json` load automatically.
 
-```bash
-campaign init ~/new-campaign --template blank --name "Frostharbor" --protagonist "Eryn"
-```
+## Docs
+
+- [Setup Guide for Agents & Humans](SETUP.md)
+- [Getting Started & Playing Your First Turns](docs/getting-started.md)
+- [Architecture: Two-Phase Commits & Knowledge Boundaries](docs/architecture.md)
 
 ## Development
 
 ```bash
+uv pip install -e ".[dev]"
 pytest -q
 ruff check src tests
 ```
 
+Optional hybrid semantic vector search (`fastembed`):
+
+```bash
+uv tool install "campaign-engine[semantic] @ git+https://github.com/JustinUssuri/campaign-engine.git"
+```
+
 ## License
 
-- Engine code, templates, and starter Copper Cup example: MIT License ([LICENSE](LICENSE)).
+- Engine code, templates, web UI, and Copper Cup starter examples: MIT License ([LICENSE](LICENSE)).
 - Bundled D&D 5.2.1 System Reference Document (`rules/srd/`): Creative Commons Attribution 4.0 International (CC-BY-4.0), extracted from Wizards of the Coast *SRD 5.2.1* (see [rules/srd/00-legal.md](rules/srd/00-legal.md)).

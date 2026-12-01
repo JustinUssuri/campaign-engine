@@ -276,7 +276,7 @@ def auto_tags(e, ents):
     blob = '\n'.join(v for _, v in texts(e))
     m = _matcher(ents)
     tags = _hits(m['sure'], blob)
-    judged = ' '.join(n for raw in oldrec.JUDGE.findall(blob) for n in oldrec.judge_head(raw)[0])  # 只认名字，注解不算
+    judged = ' '.join(n for raw in oldrec.judge_raws(blob) for n in oldrec.judge_head(raw)[0])  # 只认名字，注解不算
     return tags | _hits(m['all'], judged) if judged else tags
 
 

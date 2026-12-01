@@ -80,11 +80,11 @@ def judged(ev, ents=None):
 def segments(ev, nid, ents):
     """事件裁决里 nid 的 NPC判断那几段。"""
     from .knowledge import resolve
-    from .oldrec import judge_head, name_id
+    from .oldrec import judge_head, name_id, speaker_segments
     out = []
-    for m in re.finditer(r'NPC判断（([^）]+)）[:：]?(.*?)(?=NPC判断（|$)', ev.get('ruling') or '', re.S):
-        if any(name_id(n, resolve, ents) == nid for n in judge_head(m.group(1))[0]):
-            out.append(m.group(2).strip())
+    for raw, body in speaker_segments(ev.get('ruling')):
+        if any(name_id(n, resolve, ents) == nid for n in judge_head(raw)[0]):
+            out.append(body)
     return out
 
 

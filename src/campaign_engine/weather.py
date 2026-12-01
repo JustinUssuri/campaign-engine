@@ -72,8 +72,27 @@ def rainfall(settings, region, day):
     return intensity, start, start + duration
 
 
+WEATHER_EN = {
+    '晴': 'Clear',
+    '小雨': 'Light Rain',
+    '中雨': 'Moderate Rain',
+    '大雨': 'Heavy Rain',
+    '小雪': 'Light Snow',
+    '中雪': 'Moderate Snow',
+    '大雪': 'Heavy Snow',
+    '地下，外界天气不可见': 'Underground (surface weather unknown)',
+    '天气未定': 'Weather unset',
+}
+
+
 def observe(state):
     """只给当前所处地点及当前时刻可以成立的天气。"""
+    from .config import is_en
+    res = _observe_raw(state)
+    return WEATHER_EN.get(res, res) if is_en() else res
+
+
+def _observe_raw(state):
     here = knowledge.ancestors(contact.visual_location(state))
     settings = config()
     if any(place in settings.get('underground', ()) for place in here):

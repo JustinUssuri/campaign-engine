@@ -1,0 +1,18 @@
+npc-raymond:
+  pc-001:
+    关系:
+    - 角色: Trusted friend & confidant
+      起: E0001
+    来历:
+    - 事: Have known each other for years; Raymond knows Thalia is a copper dragon and keeps her secret, often stopping by the Copper Cup between travels.
+      出处: E0001
+    生效: true
+npc-hubert:
+  pc-001:
+    关系:
+    - 角色: Tavern steward & old hand
+      起: E0001
+    来历:
+    - 事: An old retainer of Raymond's family hired to run supplies, books, and shifts at the Copper Cup; unaware she is a dragon, though he suspects his boss has eccentric habits.
+      出处: E0001
+    生效: true

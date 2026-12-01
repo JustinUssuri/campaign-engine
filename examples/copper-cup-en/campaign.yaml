@@ -1,0 +1,14 @@
+title: "The Copper Cup & The Dragon"
+lang: en
+protagonist:
+  id: pc-001
+  name: "Thalia"
+  card_name: "Thalia"
+  aliases: ["Thalia", "you", "self"]
+calendar:
+  epoch_year: 1501
+  epoch_month: Flamerule
+  epoch_day: 1
+extensions: []
+style:
+  banned_patterns: []

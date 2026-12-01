@@ -9,10 +9,18 @@ SPLIT_VERSION = 1
 FIELDS = {'player': 'p', 'ruling': 'r', 'reveals': 'v', 'notes': 'o', 'correction': 'c'}  # 按一回合里的先后；不含正文、标题（正文不是权威）
 CODE = {v: k for k, v in FIELDS.items()}
 SENT_END = re.compile(r'(?<=[。；！？\n])')
-JUDGE = re.compile(r'NPC判断（([^）]*)）[:：]?')
+JUDGE = re.compile(r'(?:NPC判断（([^）]*)）|NPC\s*judgment\s*\(([^)]*)\))[:：]?', re.IGNORECASE)
 # 判断段在哪儿结束：下一个 NPC判断，或句号后面接着主持的叙述（钟点、无检定、主持定、检定）
 GM_RESUMES = re.compile(r'(?<=。)\s*(?=约\s*\d|\d{1,2}[:：]\d\d|无检定|主持定|检定|掷)')
 ROLES = ('要求', '打算', '约定', '办成', '取消', '得知', '说过', '现状', '其他')
+
+
+def _judge_raw(match) -> str:
+    return (match.group(1) if match.group(1) is not None else match.group(2)) or ''
+
+
+def judge_raws(text) -> list[str]:
+    return [_judge_raw(m) for m in JUDGE.finditer(text or '')]
 
 
 def split(text):
@@ -21,13 +29,24 @@ def split(text):
 
 
 def speaker_spans(ruling):
-    """[(起, 止, 说话人原文)]：NPC判断（X）之后到判断段结束的范围（X 可带 ~、群体·成员）。"""
+    """[(起, 止, 说话人原文)]：NPC判断（X）/ NPC judgment (X) 之后到判断段结束的范围（X 可带 ~、群体·成员）。"""
     out = []
     marks = list(JUDGE.finditer(ruling or ''))
     for i, m in enumerate(marks):
         end = marks[i + 1].start() if i + 1 < len(marks) else len(ruling)
         g = GM_RESUMES.search(ruling, m.end(), end)
-        out.append((m.start(), g.start() if g else end, m.group(1)))
+        out.append((m.start(), g.start() if g else end, _judge_raw(m)))
+    return out
+
+
+def speaker_segments(ruling):
+    """[(说话人原文, 段落正文)]：供 people.segments 复用的 NPC 判断分段提取。"""
+    text = ruling or ''
+    marks = list(JUDGE.finditer(text))
+    out = []
+    for i, m in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+        out.append((_judge_raw(m), text[m.end():end].strip()))
     return out
 
 
@@ -54,13 +73,14 @@ HEAD_END = re.compile(r'[，,；;：:（(]')
 
 
 def judge_head(raw):
-    """NPC判断（X）括号里的 X → ([说话人名字…], 不当面)。名字写在最前：第一个逗号（；：、括号）后面是主持的注解
-    （“米拉，装订匠的眼睛”）；几个人一起写“米拉、雷蒙德”；~＝不当面；群体·成员照写。全引擎只用这一个认法
+    """NPC判断（X）/ NPC judgment (X) 括号里的 X → ([说话人名字…], 不当面)。名字写在最前：第一个逗号（；：、括号）后面是主持的注解
+    （“米拉，装订匠的眼睛”）；几个人一起写“米拉、雷蒙德”或“Mira & Raymond”；~＝不当面；群体·成员照写。全引擎只用这一个认法
     （2026-10-19：E1950 起主持在括号里加注解，旧认法认不出七八成的说话人，知情、在场、标签跟着错）。"""
     raw = (raw or '').strip()
     remote = raw.startswith(('~', '～'))
     head = HEAD_END.split(raw.lstrip('~～'), 1)[0]
-    return [p.strip() for p in head.split('、') if p.strip()], remote
+    parts = re.split(r'[、&/]+|\s+and\s+', head, flags=re.IGNORECASE)
+    return [p.strip() for p in parts if p.strip()], remote
 
 
 def name_id(name, resolve, ents):
@@ -71,8 +91,8 @@ def name_id(name, resolve, ents):
 def judges(ruling, resolve, ents):
     """裁决里的 NPC判断 → {实体 ID: 是否不当面}（同一个人既当面又不当面算当面）；认不出的名字不算。"""
     out = {}
-    for raw in JUDGE.findall(ruling or ''):
-        names, remote = judge_head(raw)
+    for m in JUDGE.finditer(ruling or ''):
+        names, remote = judge_head(_judge_raw(m))
         for n in names:
             nid = name_id(n, resolve, ents)
             if nid:
@@ -82,8 +102,11 @@ def judges(ruling, resolve, ents):
 
 GENERIC_SPEAKER = re.compile(
     r'^(?:路人|过客|行人|守卫|卫兵|士兵|兵丁|军士|车夫|脚夫|船夫|伙计|小二|摊主|店主|掌柜|'
-    r'学徒|帮工|侍者|杂役|农夫|渔夫|村民|镇民|矿工|工人|客人|商贩|群众|众人|大伙|大家|旁人)'
-    r'(?:[甲乙丙丁戊己0-9一二三四五六七八九十]*)$'
+    r'学徒|帮工|侍者|杂役|农夫|渔夫|村民|镇民|矿工|工人|客人|商贩|群众|众人|大伙|大家|旁人|'
+    r'passerby|guard|soldier|driver|clerk|waiter|innkeeper|bartender|villager|townsfolk|merchant|'
+    r'crowd|bystander|worker|sailor|thug|bandit|apprentice)'
+    r'(?:[甲乙丙丁戊己0-9一二三四五六七八九十]*)$',
+    re.IGNORECASE,
 )
 
 
@@ -124,7 +147,7 @@ def unregistered_speakers(ruling, resolve, ents, skip_names=()):
     """找出裁决 NPC判断 中既未登记、又非泛称路人或参战单位的具名说话人列表（保序去重）。"""
     skip = set(skip_names)
     out = []
-    for raw in JUDGE.findall(ruling or ''):
+    for raw in judge_raws(ruling):
         for n in judge_head(raw)[0]:
             s = n.strip()
             if len(s) < 2 or s in skip or GENERIC_SPEAKER.match(s) or name_id(s, resolve, ents):

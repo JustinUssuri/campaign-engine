@@ -26,12 +26,22 @@ def raw():
                   lambda: (yaml.safe_load(read_text(CONFIG)) or {}) if CONFIG.exists() else {})
 
 
+def lang():
+    """Campaign language ('en' or 'zh'). Existing campaigns without `lang:` default to 'zh'."""
+    v = str(raw().get('lang') or '').strip().lower()
+    return v if v in ('en', 'zh') else 'zh'
+
+
+def is_en():
+    return lang() == 'en'
+
+
 def protagonist():
     cfg = raw().get('protagonist') or {}
     name = cfg.get('name') or DEFAULT_PROTAGONIST['name']
     aliases = list(cfg.get('aliases') or [])
     if not aliases and cfg:
-        aliases = [name, '你', '身上']
+        aliases = [name, 'you', 'self'] if is_en() else [name, '你', '身上']
     elif not cfg:
         aliases = list(DEFAULT_PROTAGONIST['aliases'])
     return {

@@ -164,7 +164,7 @@ def prepare_log(name, path):
         n = evno(e.get('id'))
         if n < 0:
             continue
-        judged = oldrec.JUDGE.findall(e.get('ruling') or '')
+        judged = oldrec.judge_raws(e.get('ruling') or '')
         rows['evx'].append((name, e['id'], n, e.get('title'), json.dumps(judged, ensure_ascii=False),
                             json.dumps(e['present'], ensure_ascii=False) if e.get('present') is not None else None))
         heard = [x for raw in judged for names, remote in [oldrec.judge_head(raw)] if not remote for x in names]

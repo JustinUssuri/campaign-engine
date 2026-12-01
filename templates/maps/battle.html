@@ -83,6 +83,21 @@ li small { color: var(--dust); display: block; }
   </div>
 </div>
 
+<script src="/web/i18n.js"></script>
+<script>
+window.ccConfigPromise.then(cfg => {
+  if (!cfg || cfg.lang !== "en") return;
+  document.title = "Battle Map";
+  const set = (id, txt) => { const e = document.getElementById(id); if (e) e.textContent = txt; };
+  set("measureText", "Click two squares to measure distance (5 ft per square).");
+  set("clearMeasure", "Clear");
+  set("toggleWalls", "Walls & Doors");
+  set("toggleLights", "Lighting");
+  document.querySelectorAll(".cols h2").forEach((h, idx) => {
+    h.textContent = idx === 0 ? "In Scene" : "Legend";
+  });
+});
+</script>
 <script>
 const C = 52, PAD = 26;
 const NS = "http://www.w3.org/2000/svg";

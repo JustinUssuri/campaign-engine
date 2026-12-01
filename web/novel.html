@@ -26,7 +26,8 @@
 </head>
 <body>
 <nav class="cc-nav"><a href="/">图库</a><a href="/web/novel.html" class="on">小说</a><a href="/maps/atlas.html">战役地图</a><a href="/maps/battle.html">战场地图</a></nav>
-<main id="root">加载中…</main>
+<main id="root">Loading…</main>
+<script src="/web/i18n.js"></script>
 <script>
 // 章节是 web/novel/ 下的 Markdown 文件，按文件名排序（NN_标题.md）；标题取文件第一行 "# "
 const root = document.getElementById("root");
@@ -66,8 +67,9 @@ function md(text) {
 const title = (name, text) => (text.match(/^# (.*)/m) || [, name.replace(/^\d+_|\.md$/g, "")])[1];
 
 async function main() {
-  const cfg = await fetch("/web/campaign.json", { cache: "no-store" }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
-  if (cfg.title) document.title = cfg.title + " · 小说";
+  const cfg = await window.ccConfigPromise;
+  const en = cfg && cfg.lang === "en";
+  if (cfg.title) document.title = cfg.title + (en ? " · Novel" : " · 小说");
   const files = (await (await fetch("/web/novel/", { headers: { Accept: "application/json" }, cache: "no-store" })).json())
     .filter(f => !f.is_dir && f.name.endsWith(".md"))
     .map(f => f.name).sort();
@@ -75,23 +77,23 @@ async function main() {
   const cur = new URLSearchParams(location.search).get("c");
   const i = files.indexOf(cur);
   if (i < 0) {
-    root.innerHTML = "<h1>小说</h1><div id='toc'></div>";
-    if (!files.length) { root.lastChild.textContent = "暂无章节"; return; }
+    root.innerHTML = (en ? "<h1>Novel</h1>" : "<h1>小说</h1>") + "<div id='toc'></div>";
+    if (!files.length) { root.lastChild.textContent = en ? "No chapters yet" : "暂无章节"; return; }
     files.forEach((n, k) => {
       const a = document.createElement("a");
       a.href = "?c=" + encodeURIComponent(n);
       a.textContent = title(n, texts[k]);
-      a.insertAdjacentHTML("beforeend", "<small>第 " + (k + 1) + " 章</small>");
+      a.insertAdjacentHTML("beforeend", "<small>" + (en ? "Ch. " + (k + 1) : "第 " + (k + 1) + " 章") + "</small>");
       document.getElementById("toc").appendChild(a);
     });
     return;
   }
   document.title = title(cur, texts[i]) + (cfg.title ? " · " + cfg.title : "");
   const link = (k, label) => k >= 0 && k < files.length ? `<a href="?c=${encodeURIComponent(files[k])}">${label}${esc(title(files[k], texts[k]))}</a>` : "<span></span>";
-  root.innerHTML = '<a class="back" href="/web/novel.html">← 目录</a>' + md(texts[i]) +
+  root.innerHTML = `<a class="back" href="/web/novel.html">${en ? "← Chapters" : "← 目录"}</a>` + md(texts[i]) +
     '<div class="pager">' + link(i - 1, "← ") + link(i + 1, "→ ") + "</div>";
 }
-main().catch(() => { root.textContent = "章节加载失败"; });
+main().catch(() => { root.textContent = window.ccIsEn ? "Failed to load chapters" : "章节加载失败"; });
 </script>
 </body>
 </html>

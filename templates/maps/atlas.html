@@ -78,6 +78,19 @@ h1 { font-weight: 400; font-size: 1.6rem; margin: 0; }
   <p class="legend" id="legend"></p>
 </div>
 
+<script src="/web/i18n.js"></script>
+<script>
+window.ccConfigPromise.then(cfg => {
+  if (!cfg || cfg.lang !== "en") return;
+  document.title = "Atlas · Campaign Maps";
+  const h1 = document.querySelector("header h1");
+  if (h1) h1.textContent = "Atlas · Campaign Maps";
+  const fc = document.getElementById("floor-context");
+  if (fc) fc.textContent = "Top-down · Scaled Floorplan";
+  const fo = document.getElementById("floor-original");
+  if (fo) fo.textContent = "Open Full Image";
+});
+</script>
 <script src="/web/vendor/leaflet/leaflet.js"></script>
 <script src="/web/vendor/d3-delaunay/d3-delaunay.min.js"></script>
 <script src="/maps/atlas-art.js"></script>

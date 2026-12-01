@@ -17,7 +17,7 @@ def _reload_engine(root: Path, monkeypatch):
 def test_init_copper_cup_and_turn_cycle(tmp_path, monkeypatch):
     from campaign_engine.cli import main
     target = tmp_path / 'my-copper-cup'
-    main(['init', str(target), '--template', 'copper-cup'])
+    main(['init', str(target), '--template', 'copper-cup', '--lang', 'zh'])
 
     assert (target / 'campaign.yaml').is_file()
     assert (target / 'state.yaml').is_file()
@@ -50,7 +50,7 @@ def test_init_copper_cup_and_turn_cycle(tmp_path, monkeypatch):
 def test_init_blank_with_custom_protagonist_and_pov_switch(tmp_path, monkeypatch):
     from campaign_engine.cli import main
     target = tmp_path / 'blank-camp'
-    main(['init', str(target), '--template', 'blank', '--name', '霜港密约', '--protagonist', '艾琳'])
+    main(['init', str(target), '--template', 'blank', '--lang', 'zh', '--name', '霜港密约', '--protagonist', '艾琳'])
 
     cfg = yaml.safe_load((target / 'campaign.yaml').read_text(encoding='utf-8'))
     assert cfg['title'] == '霜港密约'
@@ -96,3 +96,67 @@ def test_init_blank_with_custom_protagonist_and_pov_switch(tmp_path, monkeypatch
     cli2 = _reload_engine(target, monkeypatch)
     assert cli2.main(['validate'])['status'] == 'PASS'
     assert '卡伦' in cli2.main(['pc'])
+
+
+def test_init_english_copper_cup_and_turn_cycle(tmp_path, monkeypatch):
+    from campaign_engine.cli import main
+    target = tmp_path / 'en-copper-cup'
+    main(['init', str(target), '--template', 'copper-cup'])
+
+    cfg = yaml.safe_load((target / 'campaign.yaml').read_text(encoding='utf-8'))
+    assert cfg['lang'] == 'en'
+    assert cfg['protagonist']['name'] == 'Thalia'
+    assert 'Host Protocol' in (target / 'AGENTS.md').read_text(encoding='utf-8')
+
+    cli = _reload_engine(target, monkeypatch)
+    res = cli.main(['validate'])
+    assert res['status'] == 'PASS'
+    assert res['event'] == 'E0001'
+    assert res['warnings'] == []
+
+    start = cli.main(['session-start'])
+    assert 'PASS E0001' in start
+    assert '[Scene]' in start
+    assert 'Copper Cup Common Room' in start
+    assert 'Thalia' in cli.main(['pc'])
+
+    cli.main(['turn', 'open', '--player', 'Take the parcel and check what is inside.'])
+    cli.main(['turn', 'do', 'advance', '--to', '18:02'])
+    committed = cli.main([
+        'turn', 'commit',
+        '--title', 'Accept the storybook',
+        '--ruling', 'Thalia accepts the wrapped parcel from Raymond. NPC judgment (Raymond): Smiles and unwraps The Knight of Greybridge.',
+        '--narration', 'You take the linen-wrapped parcel and loosen the twine, revealing the worn leather cover of an old storybook.',
+    ])
+    assert 'OK E0002' in committed
+    assert 'Warnings: none' in committed
+    assert cli.main(['validate'])['event'] == 'E0002'
+
+    rec = cli.main(['recall', 'Raymond'])
+    assert 'E0002 Accept the storybook' in rec
+    rec_full = cli.main(['recall', 'Raymond', '--full'])
+    assert rec_full['event_count'] == 2
+
+    from campaign_engine import knowledge as K, oldrec
+    ents = K.entities()
+    assert oldrec.judges(
+        'NPC judgment (Raymond): Helps out. NPC judgment (~Hubert): Working in the kitchen.',
+        K.resolve,
+        ents,
+    ) == {'npc-raymond': False, 'npc-hubert': True}
+
+
+def test_init_english_blank_campaign(tmp_path, monkeypatch):
+    from campaign_engine.cli import main
+    target = tmp_path / 'en-blank'
+    main(['init', str(target), '--template', 'blank', '--lang', 'en', '--name', 'Frostharbor Pact', '--protagonist', 'Eryn'])
+
+    cfg = yaml.safe_load((target / 'campaign.yaml').read_text(encoding='utf-8'))
+    assert cfg['lang'] == 'en'
+    assert cfg['title'] == 'Frostharbor Pact'
+    assert cfg['protagonist']['name'] == 'Eryn'
+
+    cli = _reload_engine(target, monkeypatch)
+    assert cli.main(['validate'])['status'] == 'PASS'
+    assert 'Eryn' in cli.main(['pc'])
+

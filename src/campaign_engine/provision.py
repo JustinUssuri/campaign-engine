@@ -45,7 +45,7 @@ def secret_compact(L, nid, state=None, ents=None):
     pname = pov_name(state, ents)
     parts = []
     if sec['知道']:
-        known = '、'.join(clean(re.split(r'[，（；]', v)[0].replace(pname, '')) for v in sec['知道'])
+        known = '、'.join(clean(re.sub(rf"{re.escape(pname)}(?:'s|’s)?\s*", '', re.split(r'[，（；]', v)[0])) for v in sec['知道'])
         parts.append(f'知:{known}')
     beliefs = []
     for v in sec['不知道']:
