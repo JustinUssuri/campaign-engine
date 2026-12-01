@@ -490,7 +490,9 @@ def rest_short(state, op, ctx):
     r = p.get('resources') or {}
     sp = r.get('sorcery_points')
     if sp and r.get('sorcerous_restoration_available') and sp['current'] < sp['max']:
-        gain = min(2, sp['max'] - sp['current'])
+        sorc_lv = (p.get('hit_dice') or {}).get('sorcerer', {}).get('total', 0)
+        cap = sorc_lv // 2 if sorc_lv >= 7 else 2
+        gain = min(cap, sp['max'] - sp['current'])
         sp['current'] += gain
         r['sorcerous_restoration_available'] = False
         out.append(f'术法回复：术法点 +{gain}（{sp["current"]}/{sp["max"]}）')
@@ -501,7 +503,7 @@ def rest_short(state, op, ctx):
 
 
 # ---------- 资源 ----------
-SLOT = {'一环位': 'level_1', '二环位': 'level_2', '三环位': 'level_3'}
+SLOT = {'一环位': 'level_1', '二环位': 'level_2', '三环位': 'level_3', '四环位': 'level_4', '五环位': 'level_5'}
 POOL = {'术法点': 'sorcery_points', '天生术法': 'innate_sorcery'}
 FLAG = {'吐息': 'acid_breath_available', '酸蚀吐息': 'acid_breath_available', '术法回复': 'sorcerous_restoration_available'}
 NAMES = '、'.join(list(SLOT) + list(POOL) + list(FLAG) + ['生命骰 d10'])
@@ -544,7 +546,7 @@ def spend(state, op, ctx):
     raise SystemExit(f'spend 认得：{NAMES}')
 
 
-FONT_COST = {'level_1': 2, 'level_2': 3, 'level_3': 5}  # player.md 魔力泉涌
+FONT_COST = {'level_1': 2, 'level_2': 3, 'level_3': 5, 'level_4': 6, 'level_5': 7}  # player.md 魔力泉涌
 
 
 def font(state, op, ctx):

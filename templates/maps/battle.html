@@ -35,6 +35,13 @@ h1 { font-family: var(--display); font-weight: 700; font-size: 1.6rem; margin: 0
 .tok text { font: 700 15px var(--body); fill: #111; pointer-events: none; }
 .tok .lbl { font: 500 11px var(--body); fill: var(--bone); }
 .tok .pill { fill: rgba(13, 15, 18, 0.78); stroke: rgba(233, 226, 208, 0.16); stroke-width: 1; }
+.tok.dead .tok-base, .tok.dead image { filter: url(#deadGray); opacity: 0.52; }
+.tok.dead text.tok-short { opacity: 0.45; }
+.tok.dead .pill { opacity: 0.72; }
+.tok.dead .lbl { fill: #9c9586; }
+.tok.out .tok-base, .tok.out image { opacity: 0.58; }
+.tok.out .pill { opacity: 0.78; }
+.tok.out .lbl { fill: var(--dust); }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; color: var(--dust); }
 .toolbar strong { color: var(--ember); font-variant-numeric: tabular-nums; font-size: 1.05rem; }
 .toolbar .spacer { flex: 1 1 auto; }
@@ -46,6 +53,11 @@ h1 { font-family: var(--display); font-weight: 700; font-size: 1.6rem; margin: 0
 h2 { font-family: var(--display); font-size: 1.05rem; letter-spacing: .06em; margin: 0 0 8px; color: var(--ember); }
 ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 li { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; }
+li.dead, li.out { opacity: 0.62; }
+li.dead .nm { color: var(--dust); text-decoration: line-through; }
+li .ico { position: relative; width: 28px; height: 28px; display: block; }
+li.dead .ico img, li.dead .ico svg.ico-base { filter: grayscale(88%); opacity: 0.65; }
+li .ico .ico-x { position: absolute; inset: 0; pointer-events: none; }
 li .pos { color: var(--dust); font-variant-numeric: tabular-nums; }
 li small { color: var(--dust); display: block; }
 .note { color: var(--dust); margin: 8px 0 0; }
@@ -82,6 +94,8 @@ const parse = c => { const m = /^([A-Z]+)(\d+)$/.exec(c); return { x: colIndex(m
 const expand = list => list.flatMap(c => { if (typeof c !== "string" || !c.includes(":")) return [c]; const [a, b] = c.split(":").map(parse), out = []; for (let x = Math.min(a.x, b.x); x <= Math.max(a.x, b.x); x++) for (let y = Math.min(a.y, b.y); y <= Math.max(a.y, b.y); y++) out.push(colName(x) + (y + 1)); return out; });
 const center = c => { const p = parse(c); return { cx: PAD + p.x * C + C / 2, cy: PAD + p.y * C + C / 2 }; };
 const colors = { pc: "var(--pc)", ally: "var(--ally)", enemy: "var(--enemy)", neutral: "#b7a7cd", object: "#9270bb" };
+const isDead = t => Boolean(t.dead) || /^倒下/.test(t.status || "") || /^HP 0\//.test(t.status || "");
+const isOut = t => !isDead(t) && (Boolean(t.out) || /^(投降|离场)/.test(t.status || ""));
 
 let currentData = null;
 let bgCache = { key: null, img: null, failed: false };
@@ -332,6 +346,8 @@ function draw(d) {
   svg.setAttribute("height", Math.round(H * k));
 
   const defs = el("defs", {}, svg);
+  const dg = el("filter", { id: "deadGray" }, defs);
+  el("feColorMatrix", { type: "saturate", values: "0.14" }, dg);
   const g = el("radialGradient", { id: "glow" }, defs);
   el("stop", { offset: "0%", "stop-color": "#f0a04b", "stop-opacity": ".48" }, g);
   el("stop", { offset: "55%", "stop-color": "#f0a04b", "stop-opacity": ".16" }, g);
@@ -382,17 +398,22 @@ function draw(d) {
   for (let x = 0; x < d.cols; x++) el("text", { x: PAD + x * C + C / 2, y: PAD - 9, "text-anchor": "middle", class: "coord" }, svg).textContent = colName(x);
   for (let y = 0; y < d.rows; y++) el("text", { x: PAD - 8, y: PAD + y * C + C / 2 + 4, "text-anchor": "end", class: "coord" }, svg).textContent = y + 1;
 
-  for (let tokIdx = 0; tokIdx < (d.tokens || []).length; tokIdx++) {
-    const t = d.tokens[tokIdx];
+  const orderedTokens = [...(d.tokens || [])]
+    .map((t, idx) => ({ t, idx }))
+    .sort((a, b) => ((isDead(a.t) || isOut(a.t)) ? 0 : 1) - ((isDead(b.t) || isOut(b.t)) ? 0 : 1) || a.idx - b.idx);
+
+  for (const { t, idx: tokIdx } of orderedTokens) {
+    const dead = isDead(t), out = isOut(t);
     const n = t.size || 1, p0 = parse(t.cell), cx = PAD + p0.x * C + n * C / 2, cy = PAD + p0.y * C + n * C / 2;
     const tokR = n > 1 ? Math.min(n * C * 0.44, C * 0.85) : 18;
     const tokCy = cy - 3;
     const sideCol = colors[t.side] || "#b7a7cd";
-    if (n > 1) el("rect", { x: PAD + p0.x * C + 2, y: PAD + p0.y * C + 2, width: n * C - 4, height: n * C - 4, rx: 8, fill: "none", stroke: sideCol, "stroke-width": 2, "stroke-dasharray": "5 4" }, svg);
-    const grp = el("g", { class: "tok" }, svg);
-    el("circle", { cx, cy: tokCy + 2, r: tokR + 1.5, fill: "rgba(0,0,0,0.52)" }, grp);
-    el("circle", { cx, cy: tokCy, r: tokR, fill: sideCol, stroke: t.side === "enemy" ? "#4a1416" : "#111", "stroke-width": n > 1 ? 3 : 2.5 }, grp);
-    el("text", { x: cx, y: tokCy + 5, "text-anchor": "middle" }, grp).textContent = t.short;
+    const ringCol = dead ? "#6d6660" : sideCol;
+    if (n > 1) el("rect", { x: PAD + p0.x * C + 2, y: PAD + p0.y * C + 2, width: n * C - 4, height: n * C - 4, rx: 8, fill: "none", stroke: ringCol, "stroke-width": 2, "stroke-dasharray": "5 4", ...(dead || out ? { "stroke-opacity": "0.4" } : {}) }, svg);
+    const grp = el("g", { class: "tok" + (dead ? " dead" : out ? " out" : "") }, svg);
+    el("circle", { cx, cy: tokCy + 2, r: tokR + 1.5, fill: dead ? "rgba(0,0,0,0.34)" : "rgba(0,0,0,0.52)" }, grp);
+    el("circle", { cx, cy: tokCy, r: tokR, class: "tok-base", fill: sideCol, stroke: dead ? "#45403b" : (t.side === "enemy" ? "#4a1416" : "#111"), "stroke-width": n > 1 ? 3 : 2.5, ...(out ? { "stroke-dasharray": "4 3" } : {}) }, grp);
+    el("text", { x: cx, y: tokCy + 5, "text-anchor": "middle", class: "tok-short" }, grp).textContent = t.short;
     if (t.avatar) {
       const clipId = `tokclip-${tokIdx}`;
       const cp = el("clipPath", { id: clipId }, defs);
@@ -402,7 +423,15 @@ function draw(d) {
         preserveAspectRatio: "xMidYMid slice", "clip-path": `url(#${clipId})`
       }, grp);
       el("circle", { cx, cy: tokCy, r: tokR - 0.5, fill: "none", stroke: "#111", "stroke-width": 1.2 }, grp);
-      el("circle", { cx, cy: tokCy, r: tokR, fill: "none", stroke: sideCol, "stroke-width": n > 1 ? 3.2 : 2.5 }, grp);
+      el("circle", { cx, cy: tokCy, r: tokR, fill: "none", stroke: ringCol, "stroke-width": n > 1 ? 3.2 : 2.5, ...(out ? { "stroke-dasharray": "4 3" } : {}) }, grp);
+    }
+    if (dead) {
+      const xr = tokR * 0.6;
+      const xg = el("g", { "pointer-events": "none" }, grp);
+      el("line", { x1: cx - xr, y1: tokCy - xr, x2: cx + xr, y2: tokCy + xr, stroke: "rgba(13, 15, 18, 0.88)", "stroke-width": 5.5, "stroke-linecap": "round" }, xg);
+      el("line", { x1: cx + xr, y1: tokCy - xr, x2: cx - xr, y2: tokCy + xr, stroke: "rgba(13, 15, 18, 0.88)", "stroke-width": 5.5, "stroke-linecap": "round" }, xg);
+      el("line", { x1: cx - xr, y1: tokCy - xr, x2: cx + xr, y2: tokCy + xr, stroke: "#e05252", "stroke-width": 2.8, "stroke-linecap": "round" }, xg);
+      el("line", { x1: cx + xr, y1: tokCy - xr, x2: cx - xr, y2: tokCy + xr, stroke: "#e05252", "stroke-width": 2.8, "stroke-linecap": "round" }, xg);
     }
     const labelText = t.name + (t.alt ? ` ↑${t.alt}尺` : "");
     const pillW = Math.max(28, labelText.length * 10 + 10);
@@ -425,12 +454,18 @@ function draw(d) {
   const roster = document.getElementById("roster");
   roster.innerHTML = "";
   for (const t of d.tokens || []) {
+    const dead = isDead(t), out = isOut(t);
     const li = document.createElement("li");
-    const sideCol = colors[t.side] || "#b7a7cd";
-    const icon = t.avatar
+    if (dead) li.className = "dead";
+    else if (out) li.className = "out";
+    const sideCol = dead ? "#6d6660" : (colors[t.side] || "#b7a7cd");
+    const baseIcon = t.avatar
       ? `<img src="${t.avatar}" alt="${t.name}" width="28" height="28" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:2px solid ${sideCol};display:block">`
-      : `<svg viewBox="0 0 30 30" width="30" height="30" style="min-width:0"><circle cx="15" cy="15" r="12" fill="${sideCol}"/><text x="15" y="20" text-anchor="middle" style="font:700 13px var(--body);fill:#111">${t.short}</text></svg>`;
-    li.innerHTML = `${icon}<span>${t.name}<small>${t.status || ""}</small></span><span class="pos">${t.cell}${t.alt ? " ↑" + t.alt : ""}</span>`;
+      : `<svg class="ico-base" viewBox="0 0 30 30" width="28" height="28" style="min-width:0;display:block"><circle cx="15" cy="15" r="12" fill="${sideCol}"/><text x="15" y="20" text-anchor="middle" style="font:700 13px var(--body);fill:#111">${t.short}</text></svg>`;
+    const xOverlay = dead
+      ? `<svg class="ico-x" viewBox="0 0 28 28" width="28" height="28"><line x1="7" y1="7" x2="21" y2="21" stroke="rgba(13,15,18,.88)" stroke-width="4.5" stroke-linecap="round"/><line x1="21" y1="7" x2="7" y2="21" stroke="rgba(13,15,18,.88)" stroke-width="4.5" stroke-linecap="round"/><line x1="7" y1="7" x2="21" y2="21" stroke="#e05252" stroke-width="2.4" stroke-linecap="round"/><line x1="21" y1="7" x2="7" y2="21" stroke="#e05252" stroke-width="2.4" stroke-linecap="round"/></svg>`
+      : "";
+    li.innerHTML = `<span class="ico">${baseIcon}${xOverlay}</span><span><span class="nm">${t.name}</span><small>${t.status || ""}</small></span><span class="pos">${t.cell}${t.alt ? " ↑" + t.alt : ""}</span>`;
     roster.appendChild(li);
   }
   for (const o of d.offmap || []) {
@@ -441,8 +476,12 @@ function draw(d) {
   const legend = document.getElementById("legend");
   legend.innerHTML = (d.legend || [
     ["#d4944c", "门（实线关闭 / 虚线敞开）"], ["#6ed2ff", "墙体与视线遮挡（点“墙线与门”可看）"],
-    ["#f0a04b", "火光 / 光源"], ["var(--pc)", "你"], ["var(--ally)", "同伴"], ["var(--enemy)", "敌人"]
-  ]).map(([c, t]) => `<li><svg viewBox="0 0 30 30" width="30" height="30"><rect x="4" y="4" width="22" height="22" rx="4" fill="${c}"/></svg><span>${t}</span><span></span></li>`).join("");
+    ["#f0a04b", "火光 / 光源"], ["var(--pc)", "你"], ["var(--ally)", "同伴"], ["var(--enemy)", "敌人"],
+    ["#e05252", "已倒下 / 阵亡（灰化画 ×）", "cross"]
+  ]).map(([c, t, kind]) => kind === "cross"
+    ? `<li><svg viewBox="0 0 30 30" width="30" height="30"><circle cx="15" cy="15" r="11" fill="#2b2825" stroke="#6d6660" stroke-width="2"/><line x1="8" y1="8" x2="22" y2="22" stroke="#e05252" stroke-width="3" stroke-linecap="round"/><line x1="22" y1="8" x2="8" y2="22" stroke="#e05252" stroke-width="3" stroke-linecap="round"/></svg><span>${t}</span><span></span></li>`
+    : `<li><svg viewBox="0 0 30 30" width="30" height="30"><rect x="4" y="4" width="22" height="22" rx="4" fill="${c}"/></svg><span>${t}</span><span></span></li>`
+  ).join("");
 }
 
 let measureLayer, first = null;

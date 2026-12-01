@@ -2249,7 +2249,9 @@ def map_json(st, old):
                        'cell': cell, 'size': G.squares(size_of(st, e)), **({'alt': alt} if alt else {}),
                        **({'avatar': avatar} if avatar else {}),
                        'side': 'pc' if is_pc else 'ally' if e['side'] == '我方' else 'enemy',
-                       'status': status + (f'，{conds}' if conds else '')})
+                       'status': status + (f'，{conds}' if conds else ''),
+                       **({'dead': True} if cur == 0 else {}),
+                       **({'out': str(e['out'])} if e.get('out') else {})})
     t = st['scene']['in_world_time']
     clock = st.get('_clock') or ''
     d['time'] = f"{t.get('calendar_date') or ''} {clock}".strip() + ('' if cb.get('active') else ' · 战斗结束')

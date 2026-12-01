@@ -33,6 +33,59 @@ ZH_TYPE_KEYWORDS = (
     ('humanoid', ('人', '精灵', '矮人', '半身人', '龙裔', '提夫林', '兽人', '地精', '豺狼人', '狗头人', '打手', '头目', '探子', '卫兵', '盗贼', '刺客', '法师', '牧师', '骑士', '平民', '水手', '工头', '强盗')),
 )
 
+ZH_CARD_SLUGS = (
+    ('双足飞龙', 'wyvern'),
+    ('翼龙', 'pteranodon'),
+    ('巨型蝙蝠', 'giant-bat'),
+    ('巨蝠', 'giant-bat'),
+    ('蝙蝠', 'bat'),
+    ('巨蝎', 'giant-scorpion'),
+    ('食尸鬼', 'ghoul'),
+    ('妖鬼', 'ghast'),
+    ('骷髅', 'skeleton'),
+    ('僵尸', 'zombie'),
+    ('黑熊', 'black-bear'),
+    ('棕熊', 'brown-bear'),
+    ('恐狼', 'dire-wolf'),
+    ('冬狼', 'winter-wolf'),
+    ('狼人', 'werewolf'),
+    ('狼', 'wolf'),
+    ('枭熊', 'owlbear'),
+    ('狮鹫', 'griffon'),
+    ('蝎狮', 'manticore'),
+    ('眼魔', 'beholder'),
+    ('巫妖', 'lich'),
+    ('吸血鬼', 'vampire'),
+    ('木乃伊', 'mummy'),
+    ('石像鬼', 'gargoyle'),
+    ('食人魔', 'ogre'),
+    ('巨魔', 'troll'),
+    ('牛头人', 'minotaur'),
+    ('巨蜘蛛', 'giant-spider'),
+    ('巨鹰', 'giant-eagle'),
+    ('秃鹫', 'vulture'),
+    ('挽马', 'cart-horse'),
+    ('战马', 'warhorse'),
+    ('骑乘马', 'riding-horse'),
+    ('骡', 'mule'),
+    ('驴', 'donkey'),
+    ('熊地精', 'bugbear-warrior'),
+    ('大地精', 'hobgoblin-warrior'),
+    ('地精', 'goblin-warrior'),
+    ('狗头人', 'kobold-warrior'),
+    ('豺狼人', 'gnoll-warrior'),
+    ('强盗头目', 'bandit-captain'),
+    ('强盗', 'bandit'),
+    ('打手', 'tough'),
+    ('刺客', 'assassin'),
+    ('探子', 'scout'),
+    ('卫兵', 'guard'),
+    ('骑士', 'knight'),
+    ('法师', 'mage'),
+    ('牧师', 'priest'),
+    ('平民', 'commoner'),
+)
+
 TYPE_PALETTES = {
     'aberration': ('#251934', '#9b6dd6'),
     'beast': ('#2b2116', '#d19852'),
@@ -181,6 +234,15 @@ def resolve_avatar(root: Path | None, *, actor_id='', form='', card_name='', nam
             hit = _find_token_file(r, 'monsters', s)
             if hit:
                 return hit
+    for candidate in (card_name, form, name):
+        text = str(candidate or '')
+        if not text:
+            continue
+        for kw, slug in ZH_CARD_SLUGS:
+            if kw in text:
+                hit = _find_token_file(r, 'monsters', slug)
+                if hit:
+                    return hit
     ct = infer_creature_type({'生物类型': creature_type, '卡名': card_name, 'name': name, '形态': form})
     if ct:
         hit = _find_token_file(r, 'types', ct)

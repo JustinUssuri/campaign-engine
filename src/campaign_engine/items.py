@@ -718,7 +718,7 @@ def give(state, op, ctx):
     if not src.strip():
         pid = pov_id(state)
         pname = pov_name(state)
-        src = '、'.join(pname if o == pid else ((entities().get(o) or {}).get('names') or [o])[0] for o in owners(it))
+        src = '、'.join('未登记' if o is None else pname if o == pid else ((entities().get(o) or {}).get('names') or [o])[0] for o in owners(it))
     it['owner'], it['in'] = d, d
     for k in ('spot', 'how', 'slot'):
         it.pop(k, None)
@@ -1137,7 +1137,7 @@ def worn_line(state):
 def hand_line(state, ents=None):
     ents = ents or entities()
     pid = pov_id(state)
-    who = lambda o: '自有的' if o == pid else ((ents.get(o) or {}).get('names') or [o])[0] + '的'
+    who = lambda o: '自有的' if o == pid else '未登记的' if o is None else ((ents.get(o) or {}).get('names') or [o])[0] + '的'
     rows = []
     for iid in in_hand(state):
         it = items(state)[iid]
