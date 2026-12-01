@@ -51,4 +51,4 @@ Confirm all required checks pass (`python`, `path`, `workspace`, `hosts`, `state
 ## 5. Start Playing
 1. Remind the user to open or restart their coding agent **inside the campaign directory** (`cd ~/dnd-copper-cup`) so `.claude/settings.json` / `.agents/hooks.json` / `AGENTS.md` take effect automatically.
 2. Run `campaign session-start` to display the opening scene (`PASS E0001`), read `AGENTS.md`, and present the opening scene to the player.
-3. Optional: to view the companion gallery, novel log, region atlas, and `.dd2vtt` battlemap in a browser, run `campaign serve` inside the campaign directory.
+3. Optional: to view the companion gallery, region atlas, and `.dd2vtt` battlemap in a browser, run `campaign serve` inside the campaign directory.

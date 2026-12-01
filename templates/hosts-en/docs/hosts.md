@@ -8,4 +8,4 @@ This campaign is powered by `campaign-engine`. On supported hosts, lifecycle hoo
 - **Codex / Hookless Clients**: Run `campaign session-start` when opening a session, then start each turn with `campaign turn open --player "<player text>"` or `campaign turn do ...` before `campaign turn commit`.
 
 ## Local Companion UI
-Run `campaign serve` inside the campaign directory to open the local gallery, novel log, region atlas, and `.dd2vtt` battlemap in your browser.
+Run `campaign serve` inside the campaign directory to open the local gallery, region atlas, and `.dd2vtt` battlemap in your browser.

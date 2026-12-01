@@ -9,7 +9,7 @@
 - **Two-phase atomic turn commit (`turn do` -> `turn commit`)**: JSON Schema + invariant checks validate gold, inventory, encumbrance, rests, spell slots, and Harptos calendar progression before committing to an append-only JSONL log (`sessions/log/`) and errata ledger.
 - **First-class knowledge boundaries**: Tracks `facts`, `secrets`, moods, relationship logs, and per-turn audience awareness (`NPC judgment (Name):` vs `~Name`) so off-scene NPCs never magically know secrets.
 - **Tactical grid combat & `.dd2vtt` battlemaps**: Bundled CC-BY-4.0 SRD 5.2.1 rules (`campaign rule <entry>`), procedural `.dd2vtt` maps with walls/portals/line of sight, and two-layer tokens.
-- **Built-in local companion UI (`campaign serve`)**: Gallery, novel chapter viewer, Leaflet region atlas, and interactive battlemap—served straight from the campaign directory with zero external web server setup.
+- **Built-in local companion UI (`campaign serve`)**: Gallery, Leaflet region atlas, and interactive `.dd2vtt` battlemap—served straight from the campaign directory with zero external web server setup.
 - **Bilingual starter support (`--lang en|zh`)**: English (`copper-cup`, `blank`) and Chinese starter templates out of the box.
 
 ## Quick Start
@@ -35,7 +35,7 @@ campaign doctor
 # 3. Start your agent INSIDE ~/dnd-copper-cup and say: "Start the game."
 ```
 
-To open the local companion web UI (gallery, novel log, region atlas, and battlemap):
+To open the local companion web UI (gallery, region atlas, and battlemap):
 
 ```bash
 campaign serve

@@ -130,7 +130,6 @@ def run(args) -> str:
     url = f'http://{args.host}:{actual_port}/'
     print(f'Serving campaign companion UI at {url} (Ctrl+C to stop)')
     print(f'  Gallery:   {url}')
-    print(f'  Novel:     {url}web/novel.html')
     print(f'  Atlas:     {url}maps/atlas.html')
     print(f'  Battlemap: {url}maps/battle.html')
     if not getattr(args, 'no_open', False):

@@ -32,8 +32,7 @@ Inside any campaign folder, run:
 campaign serve
 ```
 
-This opens a local browser UI (`127.0.0.1:8765`) with four tabs:
+This opens a local browser UI (`127.0.0.1:8765`) with three tabs:
 - **Gallery (`/`)**: Character portraits and scene art stored in `assets/`.
-- **Novel (`/web/novel.html`)**: Clean Markdown chapter reader for `web/novel/*.md`.
 - **Atlas (`/maps/atlas.html`)**: Interactive Leaflet region and floorplan maps.
 - **Battlemap (`/maps/battle.html`)**: `.dd2vtt` tactical grid with walls, portals, lighting, and distance measurement.

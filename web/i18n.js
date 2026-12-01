@@ -10,7 +10,6 @@ window.ccConfigPromise.then(cfg => {
   document.documentElement.lang = "en";
   const navLabels = {
     "/": "Gallery",
-    "/web/novel.html": "Novel",
     "/maps/atlas.html": "Atlas",
     "/maps/battle.html": "Battlemap",
   };
