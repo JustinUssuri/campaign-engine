@@ -1,11 +1,11 @@
-locations:
+loc:
   loc-tawnwell: [Tawnwell]
   loc-copper-cup: [Copper Cup Tavern]
   loc-copper-cup-common-room: [Copper Cup Common Room]
   loc-thalia-hidden-lair: [Hidden Mountain Lair]
-npcs:
+npc:
   npc-hubert: [Hubert]
   npc-raymond: [Raymond]
   npc-mira-001: [Mira]
-topics: {}
-items: {}
+topic: {}
+item: {}

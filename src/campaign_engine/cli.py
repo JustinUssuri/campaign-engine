@@ -462,6 +462,27 @@ def ledger_text(state):
     return '\n'.join(out)
 
 
+OPS_HELP_EN = """turn do actions (chain multiple ops with `/`: `campaign turn do advance --to 18:10 --as awake / move loc-x`):
+Time      advance --to 19:37|"D2 07:00" [--as awake|travel|trance|sleep|lair] [--eaters N] [--no-grazing]
+Scene     move [--to] loc-... [--desc "Place"] | enter Name | leave Name --to "Registered Place" | via [--to] loc-...
+Shape     shape <form> | shape end
+Rest      rest long (requires 8h sleep/trance via advance) | rest short (requires >=1h advance)
+Checks    check "Charisma (Persuasion)" --mod 3 --dc 15 [--adv|--dis] [--secret]
+Coin      pay 5sp --to Name [--from Name] | move-money 10gp --from acctA --to acctB
+Items     put Item --in Dest | give Item --to Name [--qty N] | new-item Name --in Dest [--type Type --qty N]
+          buy Item [--price 5sp --why ...] [--from Seller --qty N] | sell Item [--to Buyer] | drop-item Item --why ...
+          edit-item Item [--qty N --name ... --note ...] | use Item [N] | attune Item [--end]
+Schedule  schedule add|edit|done|defer|remind|delegate ... (see `campaign schedule` & `campaign turn ops` details)
+Quests    quest discover|accept|progress|resolve Q-... | xp give N --why ... --with Name|none
+Combat    fight start [--ally Name] --enemy "Goblin=Goblinx2" | fight end [--truce ...]
+          pos Name=C4 ... | go Name J20 [--via ...] [--toward Target|--away Target]
+          act Name Dash|Disengage|Dodge|Help|Hide|Magic|Search|Ready [--bonus]
+          attack Attacker Target Move [--adv|--dis] | save Target dex --dc 14 --dmg 3d8 --type acid [--half]
+          cast Spell Target [--level N] | damage Target 7 | heal Target 1d8+3 | next | door N open|close
+Patch     set path=value | unset path | replace "old" "new" | replace-in world/file.md "old" "new"
+Draft     turn do --reset ... | turn undo [N|--all] | turn abort | turn show
+"""
+
 OPS_HELP = """turn do 的动作（写法；一次几个用单独的 / 隔开：turn do advance --to 08:00 / move loc-x / kit 身上）：
 行程    travel estimate [ID] [--vehicle ID --on-foot --rider 人物 --road 好|差|很差 --caravan horse|camel|mule|donkey]（只读）；routes [ID] / journey（只读）
         travel start 路线ID [--vehicle ID --on-foot --rider 人物 --with 人物,… --no-grazing]；travel continue [--vehicle ID|无 --on-foot --rider 人物|无 --road 好|差|很差]；travel cancel --why 原因
@@ -1150,9 +1171,11 @@ def turn_cmd(state, a):
         return json.dumps(material, ensure_ascii=False, indent=2 if a.json else None)
     if s == 'abort':
         SS.turn_path().unlink(missing_ok=True)
-        return '回合已放弃'
+        from .config import is_en
+        return 'Turn draft aborted' if is_en() else '回合已放弃'
     if s == 'ops':
-        return OPS_HELP
+        from .config import is_en
+        return OPS_HELP_EN if is_en() else OPS_HELP
     if s == 'schema':  # 结构定义按需看，不常驻上下文
         from .jschema import path_of
         return path_of(a.name).read_text(encoding='utf-8')
@@ -1171,9 +1194,10 @@ def turn_cmd(state, a):
     if en:
         w = '; '.join(dict.fromkeys(r['warnings'] + r['notes'])) or 'none'
         due = '; '.join(r['due']) or 'none'
+        git_bit = '' if r['git'] == 'no git' else f" | git {r['git']}"
         return (f"Changes: {r['changes']}\n" if r['changes'] else '') + \
             ''.join(x + '\n' for x in r['backstage']) + ((r['along'] + '\n') if r.get('along') else '') + \
-            f"OK {r['event']} {r['clock']} ({r['calendar_date']}) | Warnings: {w} | Due: {due} | git {r['git']}" + \
+            f"OK {r['event']} {r['clock']} ({r['calendar_date']}) | Warnings: {w} | Due: {due}{git_bit}" + \
             (('\n' + r['background']) if r.get('background') else '') + \
             (('\n[Player Reply] Deliver verbatim:\n' + r['player_reply']) if r.get('player_reply') else '') + \
             (('\nContinuation note attached; deliver saved text verbatim:\n' + r['player_notice']) if r.get('player_notice') and not r.get('player_reply') else '') + \

@@ -94,7 +94,10 @@ def hhmm(state, elapsed):
 
 
 # ---------- 时间与变形 ----------
-ACTIVITIES = {'醒着': 'awake', '赶路': 'awake', '出神': 'trance', '睡': 'sleep', '龙巢': 'lair'}
+ACTIVITIES = {
+    '醒着': 'awake', '赶路': 'awake', '出神': 'trance', '睡': 'sleep', '龙巢': 'lair',
+    'awake': 'awake', 'travel': 'awake', 'trance': 'trance', 'sleep': 'sleep', 'lair': 'lair',
+}
 
 
 def set_clock(state, minutes):
@@ -128,10 +131,14 @@ def shape_through(state, until, activity, out):
 
 
 def advance(state, op, ctx):
-    """advance --to HH:MM|"D152 07:55" [--as 醒着|赶路|出神|睡|龙巢] [--eaters N]。只写钟点＝开回合那天（加进回合时钉好）。"""
-    activity = op.get('as') or '醒着'
+    """advance --to HH:MM|"D152 07:55" [--as 醒着|赶路|出神|睡|龙巢|awake|travel|trance|sleep|lair] [--eaters N]。"""
+    from .config import is_en
+    raw_act = op.get('as') or ('awake' if is_en() else '醒着')
+    activity = raw_act.lower() if str(raw_act).isascii() else raw_act
     if activity not in ACTIVITIES:
-        raise SystemExit(f'--as 只能是 {"/".join(ACTIVITIES)}')
+        msg = ('--as must be one of: awake, travel, trance, sleep, lair' if is_en()
+               else '--as 只能是 醒着/赶路/出神/睡/龙巢（或 awake/travel/trance/sleep/lair）')
+        raise SystemExit(msg)
     t0 = state['scene']['in_world_time']['elapsed_minutes_from_opening']
     t1 = parse_when(op['to'], state, t0)
     if t1 < t0:

@@ -14,13 +14,17 @@ COMBINATORS = ('anyOf', 'oneOf', 'allOf', 'not', 'if', 'then', 'else')
 
 
 def path_of(name):
+    if name == 'payload':
+        from .config import is_en
+        if is_en() and (p := DIR / 'payload_en.yaml').exists():
+            return p
     return DIR / f'{name}.yaml'
 
 
 def doc(name):
     """schema 文档（只读）。"""
     p = path_of(name)
-    return cached(('jschema-doc', name), [p], lambda: yaml.safe_load(p.read_text(encoding='utf-8')))
+    return cached(('jschema-doc', str(p)), [p], lambda: yaml.safe_load(p.read_text(encoding='utf-8')))
 
 
 def load(name):
@@ -32,7 +36,7 @@ def load(name):
         from jsonschema import Draft202012Validator
         d = doc(name)
         return d, Draft202012Validator(d)
-    return cached(('jschema', name), [p], build)
+    return cached(('jschema', str(p)), [p], build)
 
 
 def where(root, path):

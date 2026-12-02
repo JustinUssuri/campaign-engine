@@ -39,6 +39,12 @@ def hooked():
 
 
 ROLES = ('主持', '维护', '世界', '关系')
+ROLE_ALIASES = {
+    'gm': '主持', 'host': '主持', 'play': '主持',
+    'maintenance': '维护', 'ooc': '维护',
+    'world': '世界',
+    'relation': '关系', 'relations': '关系',
+}
 
 
 def role():
@@ -52,11 +58,13 @@ def role():
 
 
 def set_role(name):
-    """campaign.py role 维护：本会话的角色记在会话目录里（维护会话钩子不注入供给；换回游戏 role 主持）。"""
-    if name not in ROLES:
-        raise SystemExit(f'角色只能是 {"/".join(ROLES)}')
-    own_file('role').write_text(name, encoding='utf-8')
-    return f'本会话角色：{name}'
+    """campaign role maintenance / 维护：本会话的角色记在会话目录里（维护会话钩子不注入供给；换回游戏 role 主持/gm）。"""
+    from .config import is_en
+    norm = ROLE_ALIASES.get(str(name).strip().lower(), name)
+    if norm not in ROLES:
+        raise SystemExit('Role must be gm / maintenance / world / relations' if is_en() else f'角色只能是 {"/".join(ROLES)}')
+    own_file('role').write_text(norm, encoding='utf-8')
+    return f'Session role: {name} ({norm})' if is_en() and norm != name else f'本会话角色：{norm}'
 
 
 def claude_started():

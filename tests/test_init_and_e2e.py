@@ -120,8 +120,26 @@ def test_init_english_copper_cup_and_turn_cycle(tmp_path, monkeypatch):
     assert 'Copper Cup Common Room' in start
     assert 'Thalia' in cli.main(['pc'])
 
+    look_res = cli.main(['look', 'Copper Cup Common Room'])
+    assert 'Copper Cup Common Room' in look_res
+    assert 'inn' in look_res.lower() or 'common room' in look_res.lower()
+
+    ops_res = cli.main(['turn', 'ops'])
+    assert 'advance --to' in ops_res
+    assert 'awake' in ops_res
+    assert '格式' not in ops_res
+
+    schema_res = cli.main(['turn', 'schema', 'payload'])
+    assert 'NPC judgment' in schema_res
+    assert '裁决' not in schema_res
+
+    cli.main(['role', 'maintenance'])
+    cli.main(['role', 'gm'])
+
     cli.main(['turn', 'open', '--player', 'Take the parcel and check what is inside.'])
-    cli.main(['turn', 'do', 'advance', '--to', '18:02'])
+    more_res = cli.main(['turn', 'more', '--npc', 'Raymond: parcel'])
+    assert 'Raymond' in more_res or 'parcel' in more_res
+    cli.main(['turn', 'do', 'advance', '--to', '18:02', '--as', 'awake'])
     committed = cli.main([
         'turn', 'commit',
         '--title', 'Accept the storybook',
@@ -130,12 +148,14 @@ def test_init_english_copper_cup_and_turn_cycle(tmp_path, monkeypatch):
     ])
     assert 'OK E0002' in committed
     assert 'Warnings: none' in committed
+    assert 'git no git' not in committed
     assert cli.main(['validate'])['event'] == 'E0002'
 
     rec = cli.main(['recall', 'Raymond'])
     assert 'E0002 Accept the storybook' in rec
     rec_full = cli.main(['recall', 'Raymond', '--full'])
     assert rec_full['event_count'] == 2
+    assert 'None' not in str(rec_full.get('known_events', []))
 
     from campaign_engine import knowledge as K, oldrec
     ents = K.entities()

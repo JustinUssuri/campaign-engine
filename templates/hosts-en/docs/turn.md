@@ -13,7 +13,7 @@ ruling: >-
   Mechanical adjudication and citations.
   NPC judgment (Raymond): Thought it over, agreed to help, and explained the trail risk.
 do:
-  - advance --to 18:15 --as 醒着
+  - advance --to 18:15 --as awake
 checks: "Charisma (Persuasion) +6 vs DC 13, d20=11 -> 17 success"
 ---
 Second-person narration of what happens in the scene, ending at a clear choice or beat for the player.

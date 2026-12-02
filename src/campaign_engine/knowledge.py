@@ -166,14 +166,21 @@ def _entities():
     return parse_entities(registry_data())
 
 
+KIND_ALIASES = {'locations': 'loc', 'npcs': 'npc', 'topics': 'topic', 'items': 'item'}
+
+
 def parse_entities(data):
     out = {}
     for kind, items in data.items():
-        if kind == 'topic':
+        norm_kind = KIND_ALIASES.get(kind, kind)
+        if norm_kind == 'topic':
             continue
         for eid, names in (items or {}).items():
-            names = [str(n) for n in names or []]
-            out[eid] = {'kind': kind, 'names': [n.lstrip('?') for n in names],
+            if isinstance(names, str):
+                names = [names]
+            else:
+                names = [str(n) for n in names or []]
+            out[eid] = {'kind': norm_kind, 'names': [n.lstrip('?') for n in names],
                         'sure': [n for n in names if not n.startswith('?')]}
     return out
 

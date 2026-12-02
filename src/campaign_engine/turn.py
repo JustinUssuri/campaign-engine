@@ -267,10 +267,16 @@ def declare_lines(state, d, ents):
             q = Q.get(state, nid) or Q.archived(state, nid)
             extra = Q.public_view(q) if q else ''
         elif not rows and nid and ents[nid]['kind'] == 'loc':
+            from . import world as W
+            from .config import is_en
             parent = places().get(nid)
-            p_label = f"{ents[parent]['names'][0]}({parent})" if parent and parent in ents else (parent or '未设上级')
-            aliases = '、'.join(ents[nid].get('names') or [])
-            extra = f'已登记地点 {nid}（别名：{aliases}；上级：{p_label}）'
+            p_label = f"{ents[parent]['names'][0]}({parent})" if parent and parent in ents else (parent or ('unset' if is_en() else '未设上级'))
+            aliases = (', ' if is_en() else '、').join(ents[nid].get('names') or [])
+            extra = (f'Registered location {nid} (aliases: {aliases}; parent: {p_label})' if is_en()
+                     else f'已登记地点 {nid}（别名：{aliases}；上级：{p_label}）')
+            if f := W.file_of(nid):
+                rows = [f'{f}:{no}: {line.strip()}' for p, no, line in W.lines()
+                        if p == f and line.strip() and not line.startswith('# ')][:3]
         L_.append(f'【查】{t}：' + ' ／ '.join([x for x in [extra] if x] + rows) if (rows or extra)
                   else f'【查】{t}：设定里没有（官方设定先查 reference，再写进 world/）')
     for r in d.get('route') or []:

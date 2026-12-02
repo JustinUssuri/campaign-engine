@@ -1,0 +1,77 @@
+# Payload format for `campaign turn commit <<'EOF'`: YAML front matter, a `---` line, then player-facing narration.
+#   campaign turn commit <<'EOF'
+#   title: Ask Raymond about the parcel
+#   ruling: NPC judgment (Raymond): Smiles and unwraps The Knight of Greybridge.
+#   do:
+#     - advance --to 18:10 --as awake
+#   ---
+#   Narration text...
+#   EOF
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: campaign:payload
+title: turn commit payload
+type: object
+additionalProperties: false
+x-msg: {additionalProperties: Unknown payload key (run `campaign turn schema payload` for allowed keys)}
+required: [title, ruling]
+properties:
+  title:
+    type: string
+    minLength: 1
+    description: 'title: One-line summary of what the player did.'
+  ruling:
+    type: string
+    minLength: 1
+    description: 'ruling: Mechanical adjudication, rule/fact citations, and one `NPC judgment (Name): ...` entry per speaking or hearing NPC (prefix `~Name` when off-scene or not hearing).'
+  player:
+    type: string
+    description: 'player: Verbatim player input (recorded automatically by hooks when active).'
+  do:
+    type: array
+    items: {type: string, minLength: 1}
+    description: "do: Full list of turn actions (same syntax as `campaign turn do`). If omitted, reuses ops already added via `turn do`:\n  - advance --to 18:10 --as awake\n  - pay 5sp --to Raymond"
+  facts:
+    type: array
+    items: {type: object}
+    description: "facts: Structured disclosures, secret updates, relayed news, or resolved promises (on-scene speakers already covered by `NPC judgment`):\n  - add: s-dragon-mira\n    value: Thalia is a young copper dragon\n    kind: 秘密\n  - learn: s-dragon-identity\n    who: Mira\n    how: told directly\n  - resolve: plan-id\n    how: Completed or resolved"
+  心境:
+    type: array
+    items: {type: object}
+    description: '心境: Optional persistent NPC mood records (谁, 感受, 强: 轻|中|重, 持续: 短|长).'
+  关系:
+    type: array
+    items: {type: object}
+    description: '关系: Optional relationship milestone entries (谁, 加|止, 来历).'
+  heard:
+    type: [array, string]
+    items: {type: string}
+    description: 'heard: Rumor or doorstep-contact IDs explicitly heard in this turn.'
+  checks:
+    type: string
+    description: 'checks: Check summary line, e.g. "Charisma (Persuasion) +6 vs DC 13, d20=11 -> 17 success".'
+  reveals: {type: string, description: 'reveals: Lore or setting details revealed to the player this turn.'}
+  notes: {type: string, description: 'notes: GM notes or warning retention explanations.'}
+  ooc: {type: string, description: 'ooc: Out-of-character note.'}
+  correction:
+    type: string
+    description: 'correction: Legacy correction note (prefer structured `勘误:`).'
+  勘误:
+    type: array
+    items: {type: object}
+    description: '勘误: Structured errata against past events (requires correction_kind & caught_by).'
+  correction_kind:
+    enum: [叙事, 知情, 归属, 时间, 设定, 规则, 其他]
+    description: 'correction_kind: 叙事|知情|归属|时间|设定|规则|其他'
+  caught_by:
+    enum: [玩家, 主持]
+    description: 'caught_by: 玩家|主持'
+  resume:
+    type: string
+    description: 'resume: Session resume point (set when wrapping up a session).'
+  tags:
+    type: [string, array]
+    items: {type: string}
+    description: 'tags: Extra entity ID tags (comma-separated or list).'
+dependentRequired:
+  correction: [correction_kind, caught_by]
+  勘误: [correction_kind, caught_by]

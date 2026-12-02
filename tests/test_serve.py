@@ -71,3 +71,29 @@ def test_serve_missing_assets_and_novel_dirs_return_empty_json(tmp_path):
         srv.shutdown()
         srv.server_close()
         t.join(timeout=2)
+
+
+def test_battlemap_has_mobile_viewport_and_lan_run_output(tmp_path, monkeypatch, capsys):
+    import types
+    from campaign_engine import serve
+    from campaign_engine.cli import main
+
+    target = tmp_path / 'camp-lan'
+    main(['init', str(target), '--template', 'copper-cup'])
+    assert 'name="viewport"' in (target / 'maps' / 'battle.html').read_text(encoding='utf-8')
+
+    class _DummySrv:
+        server_address = ('0.0.0.0', 9876)
+
+        def serve_forever(self):
+            return None
+
+        def server_close(self):
+            return None
+
+    monkeypatch.setattr(serve, 'create_server', lambda host='127.0.0.1', port=8765: _DummySrv())
+    monkeypatch.setattr(serve, '_lan_ip', lambda: '192.168.1.42')
+    serve.run(types.SimpleNamespace(host='0.0.0.0', port=9876, no_open=True))
+    out = capsys.readouterr().out
+    assert 'http://127.0.0.1:9876/' in out
+    assert 'LAN / Mobile: http://192.168.1.42:9876/' in out

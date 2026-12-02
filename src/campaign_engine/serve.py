@@ -6,6 +6,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
 from pathlib import Path
+import socket
 from urllib.parse import unquote, urlparse
 import webbrowser
 
@@ -124,14 +125,39 @@ def create_server(root: Path | None = None, *, host: str = '127.0.0.1', port: in
     return ThreadingHTTPServer((host, port), handler)
 
 
+def _lan_ip() -> str | None:
+    """Best-effort local LAN IPv4 address without sending outbound traffic."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect(('10.255.255.255', 1))
+            ip = sock.getsockname()[0]
+            if ip and not ip.startswith('127.'):
+                return ip
+    except OSError:
+        pass
+    try:
+        ip = socket.gethostbyname(socket.gethostname())
+        if ip and not ip.startswith('127.'):
+            return ip
+    except OSError:
+        pass
+    return None
+
+
 def run(args) -> str:
     server = create_server(host=args.host, port=args.port)
     actual_port = server.server_address[1]
-    url = f'http://{args.host}:{actual_port}/'
+    wildcard = args.host in ('0.0.0.0', '::', '')
+    display_host = '127.0.0.1' if wildcard else args.host
+    url = f'http://{display_host}:{actual_port}/'
     print(f'Serving campaign companion UI at {url} (Ctrl+C to stop)')
     print(f'  Gallery:   {url}')
     print(f'  Atlas:     {url}maps/atlas.html')
     print(f'  Battlemap: {url}maps/battle.html')
+    if wildcard:
+        lan = _lan_ip()
+        if lan:
+            print(f'  LAN / Mobile: http://{lan}:{actual_port}/')
     if not getattr(args, 'no_open', False):
         try:
             webbrowser.open(url)

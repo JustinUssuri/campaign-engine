@@ -56,11 +56,23 @@ def age(e, year):
 
 
 def fmt(e, year):
+    from .config import is_en
     n, approx = age(e, year)
-    race = RACE_ZH.get(e.get('race') or 'human', e.get('race'))
-    return (f"现年{'约' if approx else ''}{n}岁" + (f'（{race}）' if race else '')
-            + f"｜生于{'约' if approx else ''}{parse_born(e['born'])[0]} DR，"
-            + {'world': '底卡', 'setup': '开团设定'}.get(e.get('src'), f"{e.get('src')} 时") + f"写“{e.get('said')}”")
+    born = parse_born(e['born'])[0]
+    raw_race = e.get('race') or 'human'
+    if is_en():
+        head = f"Age {'~' if approx else ''}{n}" + (f' ({raw_race})' if raw_race != 'human' else '')
+        tail = f"born {'~' if approx else ''}{born} DR"
+        if e.get('said'):
+            tail += f", note: \"{e['said']}\""
+        return f"{head} | {tail}"
+    race = RACE_ZH.get(raw_race, raw_race)
+    base = (f"现年{'约' if approx else ''}{n}岁" + (f'（{race}）' if race else '')
+            + f"｜生于{'约' if approx else ''}{born} DR")
+    if e.get('said'):
+        src = {'world': '底卡', 'setup': '开团设定'}.get(e.get('src'), f"{e.get('src')} 时" if e.get('src') else '')
+        return base + f"，{src}写“{e['said']}”"
+    return base
 
 
 def line(state, nid):

@@ -35,17 +35,6 @@ def test_vec_semantic_search_and_permission_gates(tmp_path, monkeypatch):
     target = tmp_path / 'camp'
     from campaign_engine.cli import main
     main(['init', str(target), '--template', 'copper-cup', '--lang', 'zh'])
-    # copper-cup 示例使用复数键且部分实体为字符串而非列表，规范成引擎格式以便 facts 校验
-    ents_p = target / 'sessions' / 'entities.yaml'
-    import yaml as _yaml
-    raw_ents = _yaml.safe_load(ents_p.read_text(encoding='utf-8')) or {}
-    norm_ents = {
-        'loc': {k: (v if isinstance(v, list) else [v]) for k, v in (raw_ents.get('locations') or {}).items()},
-        'npc': {k: (v if isinstance(v, list) else [v]) for k, v in (raw_ents.get('npcs') or {}).items()},
-        'topic': raw_ents.get('topics') or {},
-        'item': raw_ents.get('items') or {},
-    }
-    ents_p.write_text(_yaml.safe_dump(norm_ents, allow_unicode=True, sort_keys=False), encoding='utf-8')
     cli = _reload_engine(target, monkeypatch)
     cli.main(['role', '主持'])
 
