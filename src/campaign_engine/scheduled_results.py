@@ -133,6 +133,36 @@ def world_npc_status_errors(state):
     return errs
 
 
+_ACCOUNT_RESERVE_RE = re.compile(
+    r'(?:pc-(?:hubert|cash|hoard)|账面|账内|原账户|代存)[^。\n]{0,28}(?:留足|另留|保留|留作|单留)[^。\n]{0,28}(?:周转|本金|底金)'
+    r'|(?:留足|另留|保留|单留)[^。\n]{0,20}\d+\s*(?:gp|sp|cp|金|银|铜)[^。\n]{0,20}(?:周转本金|周转金|周转留底|营运底金)',
+    re.IGNORECASE,
+)
+_CAPITAL_MENTION_RE = re.compile(
+    r'(?:另留|留足|留作|单留|单列|留出|拨作|拨给|交由)[^。\n]{0,28}(?:周转本金|周转金|周转留底|营运底金|开炉周转)',
+)
+_CAPITAL_OP_RE = re.compile(r'^(?:pay|move-money)\b.*--from\s+pc-', re.IGNORECASE)
+
+
+def _working_capital_errors(steps):
+    """防止委托只写“账内留周转本金”而不经 ops 从业主账户实扣。"""
+    errs = []
+    has_pc_outflow = False
+    for i, step in enumerate(steps, 1):
+        for line in step.get('ops') or []:
+            text = ' '.join(str(x) for x in line) if isinstance(line, list) else str(line)
+            if _CAPITAL_OP_RE.search(text.strip()):
+                has_pc_outflow = True
+        report = str(step.get('report') or '')
+        if not report:
+            continue
+        if _ACCOUNT_RESERVE_RE.search(report):
+            errs.append(f'第 {i} 步不得在 report 写“账内/原账户留周转本金”：拨给矿上或外部单列保管的周转本金须用 ops 里的 pay 从出资账户实扣')
+        elif _CAPITAL_MENTION_RE.search(report) and not has_pc_outflow:
+            errs.append(f'第 {i} 步 report 提到单列/留出周转本金，但 ops 尚无对应的 --from pc-… 实扣动作')
+    return errs
+
+
 def validate_steps(state, steps, ents=None):
     if not isinstance(steps, list):
         raise SystemExit('steps 须为列表')
@@ -166,7 +196,11 @@ def validate_steps(state, steps, ents=None):
             for line in step['ops']:
                 T.parse_op(line if isinstance(line, list) else str(line).split(), state)
         result.append(step)
-    return sorted(result, key=lambda x: (x['at'], x['id']))
+    ordered = sorted(result, key=lambda x: (x['at'], x['id']))
+    cap_errs = _working_capital_errors(ordered)
+    if cap_errs:
+        raise SystemExit('；'.join(cap_errs))
+    return ordered
 
 
 def register(state, sid, payload, as_of, revision=None):
