@@ -150,14 +150,14 @@ def run(args) -> str:
     wildcard = args.host in ('0.0.0.0', '::', '')
     display_host = '127.0.0.1' if wildcard else args.host
     url = f'http://{display_host}:{actual_port}/'
-    print(f'Serving campaign companion UI at {url} (Ctrl+C to stop)')
-    print(f'  Gallery:   {url}')
-    print(f'  Atlas:     {url}maps/atlas.html')
-    print(f'  Battlemap: {url}maps/battle.html')
+    print(f'Serving campaign companion UI at {url} (Ctrl+C to stop)', flush=True)
+    print(f'  Gallery:   {url}', flush=True)
+    print(f'  Atlas:     {url}maps/atlas.html', flush=True)
+    print(f'  Battlemap: {url}maps/battle.html', flush=True)
     if wildcard:
         lan = _lan_ip()
         if lan:
-            print(f'  LAN / Mobile: http://{lan}:{actual_port}/')
+            print(f'  LAN / Mobile: http://{lan}:{actual_port}/', flush=True)
     if not getattr(args, 'no_open', False):
         try:
             webbrowser.open(url)

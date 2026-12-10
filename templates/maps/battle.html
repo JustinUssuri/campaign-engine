@@ -346,8 +346,14 @@ function draw(d) {
   document.getElementById("scene").textContent = d.scene;
   const vtt = d.vtt || null;
   const portals = (vtt && vtt.portals) || [];
-  const doorSummary = portals.length ? " · 门 " + portals.map((p, i) => `#${p.index || i + 1}${p.closed !== false ? "关" : "开"}`).join(" ") : "";
-  document.getElementById("meta").textContent = d.time + (d.round ? ` · 第 ${d.round} 轮` : " · 未进入战斗") + doorSummary;
+  const doorSummary = portals.length
+    ? (en ? " · Doors " : " · 门 ") + portals.map((p, i) => `#${p.index || i + 1}${p.closed !== false ? (en ? " closed" : "关") : (en ? " open" : "开")}`).join(" ")
+    : "";
+  const timeLabel = en && d.time === "地形预览" ? "Terrain Preview"
+    : en && d.time === "未进入战斗" ? "Out of combat"
+    : (d.time || "");
+  const roundLabel = d.round ? (en ? ` · Round ${d.round}` : ` · 第 ${d.round} 轮`) : (en ? " · Out of combat" : " · 未进入战斗");
+  document.getElementById("meta").textContent = timeLabel + roundLabel + doorSummary;
   document.getElementById("note").textContent = d.note || "";
 
   const W = PAD + d.cols * C + 8, H = PAD + d.rows * C + 8;

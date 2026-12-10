@@ -151,7 +151,9 @@ def advance(state, op, ctx):
     events = []
     shape_through(state, t1, activity, events)
     set_clock(state, t1)
-    out = [f'时间 {hhmm(state, t0)}→{clock(state)}（{activity}）']
+    _act_en = {'醒着': 'awake', '赶路': 'travel', '出神': 'trance', '睡': 'sleep', '龙巢': 'lair'}
+    out = ([f'Time {hhmm(state, t0)}->{clock(state)} ({_act_en.get(activity, activity)})'] if is_en()
+           else [f'时间 {hhmm(state, t0)}→{clock(state)}（{activity}）'])
     renews = [hhmm(state, c) for k, c in events if k == 'renew']
     if renews:
         out.append('续施变形 ' + '、'.join(renews))

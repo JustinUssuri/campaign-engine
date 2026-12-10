@@ -4,6 +4,18 @@
 
 `campaign-engine` is a deterministic state, timeline, economy, grid-combat, knowledge-boundary, and two-phase turn engine for long-form AI-hosted **D&D 5e (2024 / SRD 5.2.1)** campaigns—designed so you play directly inside **Claude Code**, **Codex**, or **Antigravity** using your existing subscription (zero extra API markup).
 
+## Visual Preview (`campaign serve`)
+
+Run `campaign serve` inside any initialized campaign to open the built-in local companion UI (works on desktop and mobile over LAN via `--host 0.0.0.0`):
+
+| Tactical `.dd2vtt` Battlemap (Walls, Doors, Lighting & Tokens) |
+| :---: |
+| ![Copper Cup Common Room tactical .dd2vtt battlemap](docs/screenshots/battlemap.png) |
+
+| Procedural Town Atlas (`Tawnwell`) | Scaled Multi-Story Floorplan (`Copper Cup`) |
+| :---: | :---: |
+| ![Procedural Tawnwell town atlas](docs/screenshots/atlas-town.png) | ![Copper Cup Tavern two-story floorplan](docs/screenshots/atlas-floorplan.png) |
+
 ## Why `campaign-engine`?
 
 - **Two-phase atomic turn commit (`turn do` -> `turn commit`)**: JSON Schema + invariant checks validate gold, inventory, encumbrance, rests, spell slots, and Harptos calendar progression before committing to an append-only JSONL log (`sessions/log/`) and errata ledger.
@@ -63,6 +75,14 @@ Optional hybrid semantic vector search (`fastembed`):
 ```bash
 uv tool install "campaign-engine[semantic] @ git+https://github.com/JustinUssuri/campaign-engine.git"
 ```
+
+## Early Feedback
+
+`campaign-engine` is in early public preview (`v0.1.0`). If you try the starter campaign, please [open a GitHub Issue](https://github.com/JustinUssuri/campaign-engine/issues) and tell us:
+
+- Which coding agent you ran it in (**Claude Code**, **Codex**, **Antigravity**, or another) and whether `SETUP.md` + `campaign doctor` worked cleanly on the first try;
+- Any turn-flow, narration, or map friction you hit in your first 5 turns;
+- What you would want next (e.g., packaged desktop companion app, additional ready-to-play campaign modules, or Foundry/Owlbear interoperability).
 
 ## License
 

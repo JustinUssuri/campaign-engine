@@ -828,25 +828,38 @@ def battle_cmd(clear=False, export_path=None, open_door=None, close_door=None):
         st = yaml.safe_load((mapgen.ROOT / 'state.yaml').read_text(encoding='utf-8')) or {}
         if (st.get('combat') or {}).get('active'):
             raise SystemExit('当前正在战斗中，不能清空战场地图')
-        scene = (st.get('scene') or {}).get('location_description') or (st.get('scene') or {}).get('location_id') or '未进入战斗'
+        from .config import is_en
+        en = is_en()
+        scene = (st.get('scene') or {}).get('location_description') or (st.get('scene') or {}).get('location_id') or ('Out of combat' if en else '未进入战斗')
         vtt_doc = dd2vtt.build_vtt({'scene': scene, 'cols': 12, 'rows': 12, 'theme': 'stone', 'ambient': 'day'})
         vtt_meta = _write_vtt_bundle(root, vtt_doc)
-        d = {'scale': 5, 'scene': scene, 'round': None, 'time': '未进入战斗', 'tokens': [],
+        d = {'scale': 5, 'scene': scene, 'round': None, 'time': 'Out of combat' if en else '未进入战斗', 'tokens': [],
              'cols': 12, 'rows': 12, 'vtt': vtt_meta}
         mapgen.write_map_file(POSITIONS, json.dumps(d, ensure_ascii=False, indent=1) + '\n')
         return f'已清空 maps/positions.json 并重置 maps/battle.dd2vtt（当前场景：{scene}）'
+    from .config import is_en
+    en = is_en()
     if not POSITIONS.exists():
-        return 'maps/positions.json 尚未生成'
+        return 'maps/positions.json has not been generated yet' if en else 'maps/positions.json 尚未生成'
     d = json.loads(POSITIONS.read_text(encoding='utf-8'))
-    toks = '、'.join(f"{t['name']}@{t['cell']}" + (f"↑{t['alt']}" if t.get('alt') else '') for t in d.get('tokens') or []) or '无'
-    terr = '、'.join(f"{k}({len(v)})" for k, v in (d.get('terrain') or {}).items() if v) or '无'
+    sep = ', ' if en else '、'
+    toks = sep.join(f"{t['name']}@{t['cell']}" + (f"↑{t['alt']}" if t.get('alt') else '') for t in d.get('tokens') or []) or ('none' if en else '无')
+    terr = sep.join(f"{k}({len(v)})" for k, v in (d.get('terrain') or {}).items() if v) or ('none' if en else '无')
     v = d.get('vtt') or {}
     vtt_line = ''
     if v:
-        doors = '、'.join(f"#{p.get('index', i + 1)}({'关' if p.get('closed', True) else '开'})"
-                          for i, p in enumerate(v.get('portals') or [])) or '无'
-        vtt_line = (f"\n  dd2vtt：{v.get('file', 'maps/battle.dd2vtt')}｜墙段 {len(v.get('walls') or [])}"
-                    f"｜门 {doors}｜光源 {len(v.get('lights') or [])}")
+        doors = sep.join(f"#{p.get('index', i + 1)}({('closed' if p.get('closed', True) else 'open') if en else ('关' if p.get('closed', True) else '开')})"
+                         for i, p in enumerate(v.get('portals') or [])) or ('none' if en else '无')
+        if en:
+            vtt_line = (f"\n  dd2vtt: {v.get('file', 'maps/battle.dd2vtt')} | walls {len(v.get('walls') or [])}"
+                        f" | doors {doors} | lights {len(v.get('lights') or [])}")
+        else:
+            vtt_line = (f"\n  dd2vtt：{v.get('file', 'maps/battle.dd2vtt')}｜墙段 {len(v.get('walls') or [])}"
+                        f"｜门 {doors}｜光源 {len(v.get('lights') or [])}")
+    if en:
+        return (f"Battlemap (/maps/battle.html): {d.get('scene', '')} | {d.get('time', '')} | "
+                f"{d.get('cols', 0)}x{d.get('rows', 0)} grid ({d.get('scale', 5)}ft/sq)\n"
+                f"  Tokens: {toks}\n  Terrain: {terr}{vtt_line}")
     return (f"战场地图（/maps/battle.html）：{d.get('scene', '')}｜{d.get('time', '')}｜"
             f"{d.get('cols', 0)}×{d.get('rows', 0)} 格（{d.get('scale', 5)}尺/格）\n"
             f"  在场：{toks}\n  地形：{terr}{vtt_line}")
@@ -916,7 +929,8 @@ def battle_set(raw_text, *, vtt_path=None, image_path=None, floor_id=None, layer
     if active or (loc_desc and old.get('prepared_for') == loc_desc):
         d = dict(old)
     else:
-        d = {'scale': 5, 'scene': loc_desc, 'round': None, 'time': '地形预览'}
+        from .config import is_en
+        d = {'scale': 5, 'scene': loc_desc, 'round': None, 'time': 'Terrain Preview' if is_en() else '地形预览'}
     combat_ids = {e['id'] for e in cb.get('initiative_order') or []} if active else set()
     if any(t['id'] in combat_ids for t in patch.get('tokens', [])):
         raise SystemExit('参战者位置用 turn do pos / go 更新；tokens 仅填写公开旁观者和地物')
@@ -981,7 +995,12 @@ def battle_set(raw_text, *, vtt_path=None, image_path=None, floor_id=None, layer
     d.setdefault('cols', 16)
     d.setdefault('rows', 12)
     mapgen.write_map_file(POSITIONS, json.dumps(d, ensure_ascii=False, indent=1) + '\n')
+    from .config import is_en
     v = d.get('vtt') or {}
+    if is_en():
+        return (f"Updated battlemap (.dd2vtt: {d.get('cols')}x{d.get('rows')} grid, "
+                f"{len(v.get('walls') or [])} walls, {len(v.get('portals') or [])} doors, "
+                f"{len(v.get('lights') or [])} lights, {len(d.get('tokens') or [])} tokens)")
     return (f"已更新战场地图（.dd2vtt：{d.get('cols')}×{d.get('rows')} 格，"
             f"墙段 {len(v.get('walls') or [])}，门 {len(v.get('portals') or [])}，光源 {len(v.get('lights') or [])}，"
             f"在场：{len(d.get('tokens') or [])} 个）")

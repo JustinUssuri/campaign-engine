@@ -722,7 +722,9 @@ def give(state, op, ctx):
     it['owner'], it['in'] = d, d
     for k in ('spot', 'how', 'slot'):
         it.pop(k, None)
-    out = [f'{label(it)}' + (f' {it["qty"]:g}{unit_of(it)}' if op.get('qty') is not None else '') + f'：主人 {src}→{dst}']
+    from .config import is_en
+    qty_s = f' {it["qty"]:g}{unit_of(it)}' if op.get('qty') is not None else ''
+    out = [f'{label(it)}{qty_s}: owner {src}->{dst}' if is_en() else f'{label(it)}{qty_s}：主人 {src}→{dst}']
     return out + merge(state, iid, ctx)
 
 

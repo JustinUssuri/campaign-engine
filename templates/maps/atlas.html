@@ -250,14 +250,23 @@ function drawLocal(lid, keepView) {
     label(m, here ? '★ ' + n.name : n.name, here ? 'here' : n.tier === 1 ? 't1' : '', here || n.tier === 1 ? -99 : detail,
       here ? 100 : n.kind === 'gate' ? 50 : n.tier === 1 ? 40 : 10);
   }
-  map.setMinZoom(d.pace === 'caravan' ? -1 : 2); map.setMaxZoom(d.pace === 'caravan' ? 7 : 11);
+  map.stop();
+  const minZ = d.pace === 'caravan' ? -1 : 2, maxZ = d.pace === 'caravan' ? 7 : 11;
+  map.setMaxZoom(Math.max(map.getMaxZoom(), maxZ));
+  map.setMinZoom(Math.min(map.getMinZoom(), minZ));
   if (!keepView) {
     const named = d.nodes.filter(n => n.name && n.kind !== 'slot' && n.kind !== 'junction');
     const ff = d.fit_filter;
     const focus = ff ? named.filter(n => (ff.tiers && ff.tiers.includes(n.tier)) || (ff.kinds && ff.kinds.includes(n.kind))) : named;
     const viewPts = focus.length ? focus : named;
-    if (viewPts.length) map.fitBounds(L.latLngBounds(viewPts.map(n => [n.y, n.x])).pad(0.12));
+    let vb = viewPts.length ? L.latLngBounds(viewPts.map(n => [n.y, n.x])) : null;
+    if (!vb || !vb.isValid() || vb.getSouthWest().equals(vb.getNorthEast())) {
+      const townPts = d.nodes.filter(n => n.kind === 'gate' || n.kind === 'slot' || n.name);
+      vb = townPts.length >= 2 ? L.latLngBounds(townPts.map(n => [n.y, n.x])) : (art.bounds ? L.latLngBounds(art.bounds) : null);
+    }
+    if (vb && vb.isValid()) map.fitBounds(vb.pad(0.14), { animate: false });
   }
+  map.setMinZoom(minZ); map.setMaxZoom(maxZ);
   const en = Boolean(window.ccIsEn);
   const hero = esc(data.hero_name || (en ? 'Protagonist' : '主角'));
   document.getElementById('legend').innerHTML = (en
@@ -402,12 +411,16 @@ function drawRegion(keepView) {
     label(m, here ? '★ ' + p.name : p.name, here ? 'here' : p.tier === 2 ? '' : 't1', -99,
       here ? 100 : p.id === regionFocus ? 90 : p.tier === 2 ? 10 : 20);
   }
-  map.setMaxBounds(L.latLngBounds(bounds).pad(0.1));
-  map.setMinZoom(-4); map.setMaxZoom(r.routes?.some(route => route.points) ? 4 : 2);
+  map.stop();
+  const rMaxZ = r.routes?.some(route => route.points) ? 4 : 2;
+  map.setMinZoom(-4);
+  map.setMaxZoom(Math.max(map.getMaxZoom(), rMaxZ));
   if (!keepView) {
     const hp = byId[r.here || r.focus];
-    hp ? map.setView([-hp.at[1], hp.at[0]], 0) : map.fitBounds(bounds);
+    hp ? map.setView([-hp.at[1], hp.at[0]], 0, { animate: false }) : map.fitBounds(bounds, { animate: false });
   }
+  map.setMaxZoom(rMaxZ);
+  map.setMaxBounds(L.latLngBounds(bounds).pad(0.1));
   refreshRegionPins();
   // 数据刷新只重画标记；保留已加载的底图，也不打断慢网络中的请求。
   const baseKey = JSON.stringify([r.image, r.size, r.tiles, r.art]);
@@ -499,11 +512,15 @@ function drawFloor(pid, keepView) {
     if (!textured) for (const d of f.doors || []) L.polyline(d.map(pt), { color: '#efe3c6', weight: 5, interactive: false }).addTo(layer);
     for (const t of f.labels || []) label(pin(pt(t.at)), t.text, 'street', t.min_zoom ?? -99, 3, 'center');
   }
-  map.setMinZoom(plan.min_zoom ?? -1); map.setMaxZoom(5);
+  map.stop();
+  const fMinZ = plan.min_zoom ?? -1;
+  map.setMinZoom(Math.min(map.getMinZoom(), fMinZ));
+  map.setMaxZoom(Math.max(map.getMaxZoom(), 5));
   const en = Boolean(window.ccIsEn);
   const context = document.getElementById('floor-context');
   if (context) context.textContent = plan.context || (en ? 'Top-down · Scaled Floorplan' : '去顶俯视 · 同比例分层');
-  if (!keepView) map.fitBounds(L.latLngBounds(all).pad(plan.art === 'fortress' ? 0.04 : 0.08));
+  if (!keepView) map.fitBounds(L.latLngBounds(all).pad(plan.art === 'fortress' ? 0.04 : 0.08), { animate: false });
+  map.setMinZoom(fMinZ); map.setMaxZoom(5);
   document.getElementById('legend').textContent = (plan.note || '') + (en
     ? (textured ? ' Click rooms for details; threshold symbols mark doorways.' : ' Click any room for notes; light gaps mark doorways.')
     : (textured ? ' 点开建筑看尺寸；门槛符号表示入口，开闭沿现场。' : ' 点开一间屋看说明；浅色缺口是门。'));

@@ -1505,18 +1505,27 @@ def do(state, words):
     t['ops'] = ops  # op 里可能存了掷骰结果
     t['checkpoint_needs'] = getattr(ctx, 'checkpoint_needs', {})
     save_turn(t)
+    from .config import is_en
+    en = is_en()
     n0 = len(ops) - len(new)
     ents = ctx.ents or entities()
-    present_names = '、'.join(((ents.get(x) or {}).get('names') or [x])[0]
-                             for x in st['scene'].get('present_entity_ids') or [])
-    w = f'（{WE.observe(st)}）' if WE.enabled(st) else ''
-    receipt = f"【Phase A 回执】{clock(st)}{w}｜{st['scene'].get('location_id')}｜在场：{present_names or ('仅' + pov_name(st, ents))}"
-    lines = [receipt] + [f'#{n0 + i + 1} {op["op"]}：' + ('；'.join(front(per[n0 + i])) or '（无变化）')
-                         for i, op in enumerate(new)]
+    present_names = (', ' if en else '、').join(((ents.get(x) or {}).get('names') or [x])[0]
+                                               for x in st['scene'].get('present_entity_ids') or [])
+    w = (f' ({WE.observe(st)})' if en else f'（{WE.observe(st)}）') if WE.enabled(st) else ''
+    if en:
+        receipt = f"[Phase A Receipt] {clock(st)}{w} | {st['scene'].get('location_id')} | Present: {present_names or ('only ' + pov_name(st, ents))}"
+        lines = [receipt] + [f'#{n0 + i + 1} {op["op"]}: ' + ('; '.join(front(per[n0 + i])) or '(no change)')
+                             for i, op in enumerate(new)]
+        footer = 'If you include `do:` in your commit payload, copy all ops below (rolls are reused); omit `do:` to reuse them as-is:'
+    else:
+        receipt = f"【Phase A 回执】{clock(st)}{w}｜{st['scene'].get('location_id')}｜在场：{present_names or ('仅' + pov_name(st, ents))}"
+        lines = [receipt] + [f'#{n0 + i + 1} {op["op"]}：' + ('；'.join(front(per[n0 + i])) or '（无变化）')
+                             for i, op in enumerate(new)]
+        footer = '载荷写 do: 就是全部动作，照抄这几行（骰子沿用）；不写 do: 就用这些：'
     lines += backstage_lines(ctx, st)
     lines += preflight_do(state, t, st, ctx, info, per)  # 待处理与硬不变量预检
     lines += [x for x in [came_along(state, st, ops)] if x]
-    return '\n'.join(lines + [op_table(t), '载荷写 do: 就是全部动作，照抄这几行（骰子沿用）；不写 do: 就用这些：']
+    return '\n'.join(lines + [op_table(t), footer]
                      + [f'  - {op_text(o)}' for o in t['ops']])
 
 

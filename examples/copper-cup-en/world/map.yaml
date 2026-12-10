@@ -295,7 +295,7 @@ layers:
           - 0.211
           - -0.087
         slot-quay-0-1:
-          name: 巷·1
+          name: Alley #1
           kind: slot
           at:
           - 0.18
@@ -365,49 +365,49 @@ layers:
           - -0.006
           via: gate-west
         slot-market-11:
-          name: 巷·2
+          name: Alley #2
           kind: slot
           at:
           - 0.054
           - -0.019
           via: market-quay
         slot-market-12:
-          name: 巷·3
+          name: Alley #3
           kind: slot
           at:
           - 0.145
           - 0.047
           via: quay-1
         slot-ring-3-13:
-          name: 巷·4
+          name: Alley #4
           kind: slot
           at:
           - -0.07
           - 0.139
           via: ring-5
         slot-ring-3-14:
-          name: 巷·5
+          name: Alley #5
           kind: slot
           at:
           - -0.091
           - 0.067
           via: ring-6
         slot-ring-3-15:
-          name: 巷·6
+          name: Alley #6
           kind: slot
           at:
           - -0.151
           - -0.039
           via: ring-8
         slot-ring-3-16:
-          name: 巷·7
+          name: Alley #7
           kind: slot
           at:
           - -0.083
           - -0.078
           via: ring-9
         slot-ring-3-17:
-          name: 巷·8
+          name: Alley #8
           kind: slot
           at:
           - -0.093
